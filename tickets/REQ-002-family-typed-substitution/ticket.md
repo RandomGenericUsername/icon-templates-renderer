@@ -70,11 +70,12 @@ Baseline before any edit: `main` at `dc02932` (clean), `make gates` exit 0 with
 | unsafe leaves the token visible | same render `--unsafe` | exit 0; output `fill-opacity="{{OPACITY_BAR_1}}"` |
 | write guard rejects no-write | `uv run itr mapping set … --placeholder OPACITY_BAR_1 --token 1.5` | exit 1; file still `OPACITY_BAR_1: "0.5"` |
 | family unit tests | `uv run pytest tests/unit/domain/test_tokens.py tests/unit/domain/test_services.py tests/unit/adapters/test_icon_renderer.py -q` | `137 passed` |
-| full suite (all gates) | `make gates` | exit 0; `377 passed` (test), `All checks passed!` (lint), `377 passed` (hermetic), `Resolved 26 packages` (lock-check) |
+| full suite (all gates) | `make gates` | exit 0; `380 passed` (test), `All checks passed!` (lint), `380 passed` (hermetic), `Resolved 26 packages` (lock-check) |
+| unquoted numeric YAML scalar | render with `OPACITY_BAR_1: 0.5` (no quotes) | exit 0; output `fill-opacity="0.5"` |
 | workflow ↔ Makefile parity | `make ci-gates-parity` | exit 0; `PASS gates=['docs-check', 'hermetic', 'lint', 'lock-check', 'test'] jobs=[…] exempt=['ci-gates-parity', 'release']` |
-| packaging | `make build` | exit 0; `dist/icon_templates_renderer-0.3.0.tar.gz` + `…-0.3.0-py3-none-any.whl` |
-| version surface | `uv run itr --version` | `0.3.0 contract 0.2.0` |
-| release tag | `git describe --tags` | `v0.3.0` |
+| packaging | `make build` | exit 0; `dist/icon_templates_renderer-0.3.1.tar.gz` + `…-0.3.1-py3-none-any.whl` |
+| version surface | `uv run itr --version` | `0.3.1 contract 0.2.0` |
+| release tag | `git describe --tags` | `v0.3.1` |
 
 ## Deviations
 
@@ -94,14 +95,21 @@ Baseline before any edit: `main` at `dc02932` (clean), `make gates` exit 0 with
    is contract-coupled to `ags-icme`; slice 4 updates both copies. Editing only
    the vendored copy here would break byte-identity mid-train. New family cases
    live in `tests/unit/domain/test_services.py` instead.
-4. **Minor version (0.3.0), not a patch.** This adds a capability (the numeric
-   family and the family-aware write guard), so the release ritual bumps minor.
+4. **Minor version (0.3.0), then a patch follow-up (0.3.1).** This adds a
+   capability (the numeric family and the family-aware write guard), so the
+   initial release bumped minor. Exercising the natural hand-authored form
+   (`OPACITY_BAR_1: 0.5`, unquoted) then found a pydantic string-type
+   traceback: the config loader now normalizes numeric YAML scalars to their
+   text form. `v0.3.0` was already cut and is not moved; the fix ships as
+   `v0.3.1` (AGENTS.md §6).
 
 ## Closeout
 
-Three commits on `ticket/REQ-002-family-typed-substitution`: `4529ebb`
-(planning), `188468e` (implementation + tests), `c259188` (release metadata).
-Gates, build and parity are green; annotated tag `v0.3.0` is cut on the
-closeout commit. The consumer pin bump in `dotfiles-v3`
+Five commits on `ticket/REQ-002-family-typed-substitution`: `4529ebb`
+(planning), `188468e` (implementation + tests), `c259188` (v0.3.0 release
+metadata), `6d1886c` (ticket closeout for v0.3.0), then the v0.3.1 follow-up
+(`fix` + `docs` + release metadata). Gates, build and parity are green on the
+final tree; annotated tags `v0.3.0` and `v0.3.1` are cut, and `v0.3.1` is the
+consumer pin. The pin bump in `dotfiles-v3`
 (`dotfiles/provisioning/cli-tools.yaml` + the pinned `dotfiles-provision`
 engine) is a separate commit owned by the parent session and is not made here.

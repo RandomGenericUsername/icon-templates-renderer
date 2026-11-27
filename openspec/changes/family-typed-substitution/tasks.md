@@ -43,6 +43,7 @@ Each task ends with an observable check. Slices are ≤2h.
   Verify: `uv run pytest tests/integration -q` → pass.
 - [x] 4.2 `make gates && make build` and `make ci-gates-parity` green.
   Verify: exit 0; build artifacts in `dist/`.
-- [x] 4.3 Version `0.3.0` in `pyproject.toml` + `CHANGELOG.md`, README pin
-  examples, annotated tag `v0.3.0`.
-  Verify: `git describe --tags` → `v0.3.0`.
+- [x] 4.3 Version `0.3.1` in `pyproject.toml` + `CHANGELOG.md`, README pin
+  examples, annotated tag `v0.3.1` (`v0.3.0` was cut first and is not moved;
+  `v0.3.1` adds unquoted-numeric-scalar support).
+  Verify: `git describe --tags` → `v0.3.1`.
