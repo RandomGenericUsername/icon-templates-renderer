@@ -6,6 +6,17 @@ Notable changes to the `icon-templates-renderer` repo. Format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-27
+
+Follow-up fix for the v0.3.0 family-typed substitution release.
+
+### Fixed
+
+- An unquoted YAML numeric `OPACITY_*` value (`OPACITY_BAR_1: 0.5`) is accepted
+  and normalized to its text form by the config loader. Previously the pydantic
+  string type rejected the numeric scalar with a traceback. Quoted literals
+  still preserve their spelling.
+
 ## [0.3.0] - 2026-11-27
 
 Family-typed placeholder substitution and family-aware mapping writes (REQ-002, slice 2 of the
