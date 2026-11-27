@@ -6,6 +6,17 @@ Notable changes to the `icon-templates-renderer` repo. Format follows
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-11-27
+
+Release hygiene for the v0.3.1 follow-up.
+
+### Changed
+
+- The `itr-substitution` spec splits the numeric-family requirement into the
+  render rule and the loader's unquoted-scalar rule, so
+  `openspec validate family-typed-substitution --strict` is clean. No runtime
+  or CLI behaviour change.
+
 ## [0.3.1] - 2026-11-27
 
 Follow-up fix for the v0.3.0 family-typed substitution release.

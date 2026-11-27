@@ -1,6 +1,6 @@
 [project]
 name = "icon-templates-renderer"
-version = "0.3.1"
+version = "0.3.2"
 description = "SVG icon template renderer (itr) for the dotfiles CLI toolchain"
 readme = "README.md"
 license = "MIT"
