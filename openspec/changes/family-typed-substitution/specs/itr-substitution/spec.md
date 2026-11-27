@@ -45,9 +45,7 @@ An `OPACITY_*` mapping value SHALL match the numeric-literal grammar
 `^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$` and satisfy
 `0 <= value <= 1`. A valid value SHALL be emitted verbatim (the authored
 spelling), never looked up in the color scheme. An invalid value SHALL raise
-`InvalidOpacityValueError` unless unsafe mode is on. The YAML config loader
-SHALL accept an unquoted numeric scalar (`0.5`) for the same value space and
-normalize it to its text form; a quoted literal SHALL keep its spelling.
+`InvalidOpacityValueError` unless unsafe mode is on.
 
 Source: `design.md` §3 ("numeric literal 0..1"); `icon-architecture.md` §4.1
 value-space rule.
@@ -56,14 +54,22 @@ value-space rule.
 - **WHEN** `{{OPACITY_BAR_1}}` maps to `0`, `1`, or `0.5`
 - **THEN** the output contains the same literal
 
-#### Scenario: an unquoted numeric scalar is accepted
-- **WHEN** the mapping file has `OPACITY_BAR_1: 0.5` (no quotes)
-- **THEN** the output contains `0.5`
-
 #### Scenario: out-of-range and non-numeric values are rejected
 - **WHEN** an `OPACITY_*` value is `-0.1`, `1.5`, `nan`, `inf`, or `half`
 - **THEN** the safe render raises `InvalidOpacityValueError`
 - **AND** no partial SVG is written
+
+### Requirement: the config loader accepts an unquoted numeric scalar
+
+The YAML config loader SHALL accept an unquoted numeric scalar (`0.5`) as an
+`OPACITY_*` mapping value and normalize it to its text form before
+substitution. A quoted literal SHALL keep its spelling.
+
+Source: hand-authored manifests; `adapters/schemas/icons_config_schema.py`.
+
+#### Scenario: an unquoted numeric scalar is accepted
+- **WHEN** the mapping file has `OPACITY_BAR_1: 0.5` (no quotes)
+- **THEN** the output contains `0.5`
 
 ### Requirement: unsafe mode leaves unresolved numeric tokens verbatim
 
