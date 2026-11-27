@@ -6,6 +6,34 @@ Notable changes to the `icon-templates-renderer` repo. Format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-27
+
+Family-typed placeholder substitution and family-aware mapping writes (REQ-002, slice 2 of the
+`dotfiles-v3` REQ-149 icon-workbench train).
+
+### Added
+
+- `{{OPACITY_*}}` placeholders resolve to a numeric literal in `0..1`, emitted verbatim after a
+  strict-literal + range check; `{{COLOR_*}}` keeps the role / `#hex` rule and every other name
+  keeps the v1 rule (`domain/tokens.py`, `PlaceholderSubstitutionService`).
+- `mapping set` / `mapping set-default` validate the value by the placeholder family before
+  writing: `OPACITY_*` must be `0..1`, `COLOR_*` must be a role or `#rrggbb`. A rejected value
+  leaves the file byte-identical. `--unsafe` remains the explicit bypass.
+- `mapping show` no longer reports a valid `OPACITY_*` literal as a missing palette token.
+- `docs/TOKEN-FAMILIES.md` and the `itr-substitution` spec record the unsafe-mode decision for
+  numeric families: an unresolved or invalid token is left verbatim, never emitted out of range.
+
+### Changed
+
+- `template set-placeholder` and `mapping register` are audited as name-only writers; both family
+  names are accepted where a name is written, and neither gains a value guard because neither
+  writes a mapping value.
+
+### Notes
+
+- No corpus/schema change in this repo: the `dotfiles-assets` schema_major 2 slice and the ICME
+  TypeScript mirror remain separate slices. The shared ICME fixture is not modified here.
+
 ## [0.2.0] - 2026-10-21
 
 Contract re-pin release. No render/list/validate/mapping/template behaviour changes.
