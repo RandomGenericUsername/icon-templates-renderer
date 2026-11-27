@@ -23,6 +23,10 @@ render byte-identically.
   `^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$` and must satisfy
   `0 <= value <= 1`. The authored spelling is emitted unchanged (`0.50` stays
   `0.50`), so the TypeScript mirror can produce the same bytes.
+  A quoted YAML scalar (`'0.5'`) and an unquoted YAML number (`0.5`) are
+  equivalent: the config loader normalizes the numeric scalar to its text
+  form. An unquoted float cannot preserve trailing zeros (`0.50` is read as
+  `0.5`); quote it when the spelling matters.
 - Anything else (`OTHER`, and names outside the two regexes such as
   `COLOR_foo`): the pre-v2 rule.
 

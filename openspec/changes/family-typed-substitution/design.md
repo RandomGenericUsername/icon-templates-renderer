@@ -40,7 +40,9 @@ range check `0 <= value <= 1`. The literal is emitted exactly as written.
   property trivial and preserves the author's value.
 - YAML keeps the value as a scalar string, like a role; the future
   `dotfiles-assets` validator reads the same scalar and applies the same range
-  check.
+  check. The config loader also accepts an unquoted YAML number (`0.5`) and
+  normalizes it to its text form, so hand-authored art is not forced to quote;
+  a quoted literal is the form that preserves spelling (`0.50`).
 
 Evidence: prototype run on the strict grammar and the emitted bytes is in the
 test table below.
@@ -110,7 +112,7 @@ Verify: `uv run pytest tests/test_template_cli_integration.py tests/unit/cli/tes
 | --- | --- | --- |
 | D1 | `uv run pytest tests/unit/domain/test_substitution_agreement.py -q` | all shared-fixture cases pass unchanged |
 | D1/D2 | `uv run pytest tests/unit/domain/test_tokens.py -q` | strict grammar + range cases pass |
-| D2 | `uv run pytest tests/integration/test_render_integration.py -q -k opacity` | `0.5` rendered verbatim; invalid fails |
+| D2 | `uv run pytest tests/integration/test_render_integration.py -q -k "opacity or unquoted"` | `0.5` rendered verbatim; unquoted scalar accepted; invalid fails |
 | D3 | `uv run pytest tests/integration/test_unsafe_integration.py -q -k opacity` | unsafe leaves `{{OPACITY_*}}` verbatim |
 | D4 | `uv run pytest tests/integration/test_mapping_set_integration.py -q -k opacity` | valid writes, invalid rejected byte-identically |
 | D5 | `uv run pytest tests/unit/adapters/test_icon_renderer.py -q -k missing_tokens` | valid literal not reported; invalid reported |
