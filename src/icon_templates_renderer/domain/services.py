@@ -3,13 +3,15 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from icon_templates_renderer.domain.enums import MappingOrigin, TemplateMode
+from icon_templates_renderer.domain.enums import MappingOrigin, TemplateMode, TokenFamily
 from icon_templates_renderer.domain.exceptions import (
     ColorSchemeKeyNotFoundError,
+    InvalidOpacityValueError,
     InvalidPlaceholderNameError,
     MissingMappingError,
 )
 from icon_templates_renderer.domain.models import ColorScheme, MappingEntry, TemplateShape
+from icon_templates_renderer.domain.tokens import parse_opacity_literal, token_family
 
 _PLACEHOLDER_RE = re.compile(r"\{\{(\w+)\}\}")
 
@@ -93,7 +95,14 @@ class MappingResolutionService:
 
 
 class PlaceholderSubstitutionService:
-    """Pure SVG placeholder substitution (v2 svg_renderer.render_string)."""
+    """Pure SVG placeholder substitution (v2 svg_renderer.render_string).
+
+    Family-typed since schema_major 2: ``COLOR_*`` resolves through the color
+    scheme (or passes a ``#`` literal through), ``OPACITY_*`` must be a numeric
+    literal in ``[0, 1]`` and is emitted verbatim, everything else keeps the
+    pre-v2 behavior. In unsafe mode an unresolved or invalid placeholder is
+    left verbatim — the numeric family never emits an out-of-range number.
+    """
 
     def substitute(
         self,
@@ -111,6 +120,13 @@ class PlaceholderSubstitutionService:
                 raise MissingMappingError(key)
 
             value = color_mappings[key]
+
+            if token_family(key) is TokenFamily.OPACITY:
+                if parse_opacity_literal(value) is None:
+                    if unsafe:
+                        return match.group(0)
+                    raise InvalidOpacityValueError(key, value)
+                return value
 
             if value.startswith("#"):
                 return value

@@ -4,6 +4,7 @@ from icon_templates_renderer.domain.enums import (
     MappingOrigin,
     OutputFormat,
     TemplateMode,
+    TokenFamily,
     Verbosity,
 )
 from icon_templates_renderer.domain.exceptions import (
@@ -12,6 +13,7 @@ from icon_templates_renderer.domain.exceptions import (
     ConfigResolutionError,
     IconNotFoundError,
     IconRendererError,
+    InvalidOpacityValueError,
     InvalidPlaceholderNameError,
     InvalidYamlError,
     MissingMappingError,
@@ -74,6 +76,7 @@ __all__ = [
     "IconGroup",
     "IconNotFoundError",
     "IconRendererError",
+    "InvalidOpacityValueError",
     "InvalidPlaceholderNameError",
     "InvalidYamlError",
     "ListRequest",
@@ -105,6 +108,7 @@ __all__ = [
     "TemplateShape",
     "TemplateWriteError",
     "TemplatesSettings",
+    "TokenFamily",
     "UnknownPlaceholderError",
     "UnknownTemplateShapeError",
     "UnknownTokenError",

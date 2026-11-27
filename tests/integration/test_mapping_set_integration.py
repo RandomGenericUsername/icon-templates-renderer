@@ -196,6 +196,77 @@ class TestMappingSetIntegration:
         assert result.exit_code == 1
         assert icons.read_bytes() == before
 
+    def test_opacity_value_written(self, cli_deps_integration, integration_env, tmp_path):
+        _write_scheme(tmp_path)
+        (tmp_path / "battery-0.svg").write_text("<svg/>")
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest())
+        result = CliRunner().invoke(
+            app,
+            [
+                "mapping",
+                "set",
+                str(icons),
+                "--icon",
+                "battery",
+                "--placeholder",
+                "OPACITY_BAR_1",
+                "--token",
+                "0.5",
+            ],
+        )
+        assert result.exit_code == 0, result.stderr
+        text = icons.read_text()
+        assert "OPACITY_BAR_1" in text
+        assert "0.5" in text
+
+    def test_invalid_opacity_rejected_without_write(
+        self, cli_deps_integration, integration_env, tmp_path
+    ):
+        _write_scheme(tmp_path)
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest())
+        before = icons.read_bytes()
+        result = CliRunner().invoke(
+            app,
+            [
+                "mapping",
+                "set",
+                str(icons),
+                "--icon",
+                "battery",
+                "--placeholder",
+                "OPACITY_BAR_1",
+                "--token",
+                "1.5",
+            ],
+        )
+        assert result.exit_code == 1
+        assert "numeric literal in [0, 1]" in result.stderr
+        assert icons.read_bytes() == before
+
+    def test_color_family_rejects_a_number(self, cli_deps_integration, integration_env, tmp_path):
+        _write_scheme(tmp_path)
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest())
+        before = icons.read_bytes()
+        result = CliRunner().invoke(
+            app,
+            [
+                "mapping",
+                "set",
+                str(icons),
+                "--icon",
+                "battery",
+                "--placeholder",
+                "COLOR_ACCENT",
+                "--token",
+                "0.5",
+            ],
+        )
+        assert result.exit_code == 1
+        assert icons.read_bytes() == before
+
 
 class TestMappingSetDefaultIntegration:
     def _defaults(self, tmp_path) -> object:
@@ -291,3 +362,77 @@ class TestMappingSetDefaultIntegration:
         )
         assert result.exit_code == 1
         assert defaults.read_bytes() == before
+
+    def test_set_default_opacity_value_written(
+        self, cli_deps_integration, integration_env, tmp_path
+    ):
+        _write_scheme(tmp_path)
+        defaults = tmp_path / "defaults.yaml"
+        defaults.write_text("defaults:\n  OPACITY_BAR_1: '0.5'\n")
+        result = CliRunner().invoke(
+            app,
+            [
+                "mapping",
+                "set-default",
+                str(defaults),
+                "--placeholder",
+                "OPACITY_BAR_1",
+                "--token",
+                "0.25",
+            ],
+        )
+        assert result.exit_code == 0, result.stderr
+        assert "0.25" in defaults.read_text()
+
+    def test_set_default_invalid_opacity_rejected_without_write(
+        self, cli_deps_integration, integration_env, tmp_path
+    ):
+        _write_scheme(tmp_path)
+        defaults = tmp_path / "defaults.yaml"
+        defaults.write_text("defaults:\n  OPACITY_BAR_1: '0.5'\n")
+        before = defaults.read_bytes()
+        result = CliRunner().invoke(
+            app,
+            [
+                "mapping",
+                "set-default",
+                str(defaults),
+                "--placeholder",
+                "OPACITY_BAR_1",
+                "--token",
+                "1.5",
+            ],
+        )
+        assert result.exit_code == 1
+        assert "numeric literal in [0, 1]" in result.stderr
+        assert defaults.read_bytes() == before
+
+
+class TestMappingRegisterIntegration:
+    def test_register_writes_variant_without_mapping_values(
+        self, cli_deps_integration, integration_env, tmp_path
+    ):
+        _write_scheme(tmp_path)
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest())
+        result = CliRunner().invoke(
+            app,
+            [
+                "mapping",
+                "register",
+                str(icons),
+                "--group",
+                "battery",
+                "--variant",
+                "battery-new",
+                "--template",
+                "battery-new.svg",
+                "--output",
+                "battery-new.svg",
+            ],
+        )
+        assert result.exit_code == 0, result.stderr
+        text = icons.read_text()
+        assert "battery-new" in text
+        registered = text.split("- name: battery-new", 1)[1]
+        assert "color_mappings" not in registered

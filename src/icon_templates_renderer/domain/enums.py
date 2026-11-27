@@ -34,3 +34,14 @@ class TemplateMode(Enum):
 
     def __str__(self) -> str:
         return self.value
+
+
+class TokenFamily(Enum):
+    """The value space a placeholder's mapping entry is resolved against."""
+
+    COLOR = "color"
+    OPACITY = "opacity"
+    OTHER = "other"
+
+    def __str__(self) -> str:
+        return self.value

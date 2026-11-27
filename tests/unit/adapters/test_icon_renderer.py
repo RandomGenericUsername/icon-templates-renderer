@@ -11,6 +11,7 @@ from icon_templates_renderer.domain.exceptions import (
     ColorSchemeNotFoundError,
     ConfigResolutionError,
     IconNotFoundError,
+    InvalidOpacityValueError,
     TemplateNotFoundError,
     UnknownPlaceholderError,
     UnknownTokenError,
@@ -407,6 +408,28 @@ class TestIconRendererMappingShow:
         assert result.missing_tokens == ("surface",)
         assert result.palette.get("color12") == "#6ea8fe"
 
+    def test_opacity_literals_are_not_missing_palette_tokens(self, tmp_path: Path) -> None:
+        (tmp_path / "battery-0.svg").write_text("<svg/>")
+        group = IconGroup(
+            name="battery",
+            template_dir=tmp_path,
+            output_dir=tmp_path / "out",
+            color_mappings={"OPACITY_BAR_1": "0.5", "OPACITY_BAR_2": "1.5"},
+            variants=(
+                Variant(
+                    name="battery-0",
+                    template=tmp_path / "battery-0.svg",
+                    output=tmp_path / "out" / "battery-0.svg",
+                ),
+            ),
+        )
+        renderer = _show_renderer(group, Vocabulary.from_dict({}))
+        result = renderer.mapping_show(
+            MappingShowRequest(yaml_path=tmp_path / "icons.yaml", roots=_show_roots(tmp_path))
+        )
+        assert result.missing_tokens == ("1.5",)
+        assert "0.5" not in result.missing_tokens
+
     def test_shadows_report_group_and_variant_overrides(self, tmp_path: Path) -> None:
         (tmp_path / "a.svg").write_text("<svg/>")
         (tmp_path / "b.svg").write_text("<svg/>")
@@ -676,6 +699,68 @@ class TestIconRendererMappingSet:
             )
         assert excinfo.value.name == "color_scheme"
 
+    def test_opacity_value_written(self, tmp_path: Path) -> None:
+        import yaml
+
+        manifest = _set_manifest(tmp_path)
+        _set_renderer().mapping_set(
+            MappingSetRequest(
+                yaml_path=manifest,
+                group="battery",
+                placeholder="OPACITY_BAR_1",
+                token="0.5",
+                roots=_set_roots(tmp_path),
+            )
+        )
+        data = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+        written = data["battery"]["color_mappings"]["OPACITY_BAR_1"]
+        assert float(written) == 0.5
+
+    @pytest.mark.parametrize("token", ["-0.1", "1.5", "nan", "half"])
+    def test_invalid_opacity_rejected_without_write(self, tmp_path: Path, token: str) -> None:
+        manifest = _set_manifest(tmp_path)
+        before = manifest.read_text(encoding="utf-8")
+        with pytest.raises(InvalidOpacityValueError):
+            _set_renderer().mapping_set(
+                MappingSetRequest(
+                    yaml_path=manifest,
+                    group="battery",
+                    placeholder="OPACITY_BAR_1",
+                    token=token,
+                    roots=_set_roots(tmp_path),
+                )
+            )
+        assert manifest.read_text(encoding="utf-8") == before
+
+    def test_color_value_cannot_be_a_number(self, tmp_path: Path) -> None:
+        manifest = _set_manifest(tmp_path)
+        before = manifest.read_text(encoding="utf-8")
+        with pytest.raises(UnknownTokenError):
+            _set_renderer().mapping_set(
+                MappingSetRequest(
+                    yaml_path=manifest,
+                    group="battery",
+                    placeholder="COLOR_ACCENT",
+                    token="0.5",
+                    roots=_set_roots(tmp_path),
+                )
+            )
+        assert manifest.read_text(encoding="utf-8") == before
+
+    def test_unsafe_writes_invalid_opacity(self, tmp_path: Path) -> None:
+        manifest = _set_manifest(tmp_path)
+        _set_renderer().mapping_set(
+            MappingSetRequest(
+                yaml_path=manifest,
+                group="battery",
+                placeholder="OPACITY_BAR_1",
+                token="1.5",
+                roots=_set_roots(tmp_path),
+                unsafe=True,
+            )
+        )
+        assert "OPACITY_BAR_1" in manifest.read_text(encoding="utf-8")
+
 
 class TestIconRendererMappingSetDefault:
     def _defaults(self, tmp_path: Path) -> Path:
@@ -751,6 +836,34 @@ class TestIconRendererMappingSetDefault:
                     defaults_path=defaults,
                     placeholder="NOPE",
                     token="color10",
+                    roots=_set_roots(tmp_path),
+                )
+            )
+        assert defaults.read_text(encoding="utf-8") == before
+
+    def test_opacity_default_written(self, tmp_path: Path) -> None:
+        defaults = tmp_path / "defaults.yaml"
+        defaults.write_text("defaults:\n  OPACITY_BAR_1: '0.5'\n", encoding="utf-8")
+        self._renderer_with_groups(()).mapping_set_default(
+            MappingSetDefaultRequest(
+                defaults_path=defaults,
+                placeholder="OPACITY_BAR_1",
+                token="0.25",
+                roots=_set_roots(tmp_path),
+            )
+        )
+        assert "0.25" in defaults.read_text(encoding="utf-8")
+
+    def test_invalid_opacity_default_rejected_without_write(self, tmp_path: Path) -> None:
+        defaults = tmp_path / "defaults.yaml"
+        defaults.write_text("defaults:\n  OPACITY_BAR_1: '0.5'\n", encoding="utf-8")
+        before = defaults.read_text(encoding="utf-8")
+        with pytest.raises(InvalidOpacityValueError):
+            self._renderer_with_groups(()).mapping_set_default(
+                MappingSetDefaultRequest(
+                    defaults_path=defaults,
+                    placeholder="OPACITY_BAR_1",
+                    token="1.5",
                     roots=_set_roots(tmp_path),
                 )
             )

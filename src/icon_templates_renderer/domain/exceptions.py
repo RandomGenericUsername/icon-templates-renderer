@@ -49,6 +49,17 @@ class UnknownTokenError(IconRendererError):
         )
 
 
+class InvalidOpacityValueError(IconRendererError):
+    """An OPACITY_* mapping value is not a numeric literal in [0, 1]."""
+
+    def __init__(self, placeholder: str, value: str) -> None:
+        self.placeholder = placeholder
+        self.value = value
+        super().__init__(
+            f"Mapping for '{placeholder}' must be a numeric literal in [0, 1], got '{value}'"
+        )
+
+
 class UnknownPlaceholderError(IconRendererError):
     """A placeholder name is not defined in the vocabulary file."""
 
@@ -135,6 +146,7 @@ __all__ = [
     "ConfigResolutionError",
     "IconNotFoundError",
     "IconRendererError",
+    "InvalidOpacityValueError",
     "InvalidPlaceholderNameError",
     "InvalidYamlError",
     "MissingMappingError",

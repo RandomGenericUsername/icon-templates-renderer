@@ -7,6 +7,33 @@ from typer.testing import CliRunner
 from icon_templates_renderer.cli.main import app
 
 
+def _opacity_fixture(tmp_path: Path, *, token: str) -> Path:
+    colors = tmp_path / "colors.yaml"
+    colors.write_text(
+        'special:\n  foreground: "#e0e0e0"\ncolors: []\n', encoding="utf-8"
+    )
+    (tmp_path / "volume").mkdir()
+    (tmp_path / "volume" / "volume-medium.svg").write_text(
+        '<svg><path fill="{{COLOR_FOREGROUND}}" fill-opacity="{{OPACITY_BAR_1}}"/></svg>',
+        encoding="utf-8",
+    )
+    icons = tmp_path / "icons.yaml"
+    icons.write_text(
+        "volume:\n"
+        "  template_dir: volume/\n"
+        "  output_dir: out/volume/\n"
+        "  color_mappings:\n"
+        "    COLOR_FOREGROUND: foreground\n"
+        f"    OPACITY_BAR_1: '{token}'\n"
+        "  variants:\n"
+        "    - name: volume-medium\n"
+        "      template: volume-medium.svg\n"
+        "      output: volume-medium.svg\n",
+        encoding="utf-8",
+    )
+    return icons
+
+
 class TestRenderIntegration:
     def test_render_all_icons(
         self, cli_deps_integration, integration_env, integration_icons_yaml, tmp_path
@@ -98,3 +125,47 @@ class TestRenderIntegration:
         assert "templates_dir" in result.stderr
         assert "--template-dir" in result.stderr
         assert "ICON_RENDERER__TEMPLATES__DIR" in result.stderr
+
+
+class TestRenderOpacityFamilyIntegration:
+    def test_valid_opacity_renders_verbatim(
+        self, cli_deps_integration, integration_env, tmp_path
+    ):
+        icons = _opacity_fixture(tmp_path, token="0.50")
+        result = CliRunner().invoke(app, ["render", str(icons)])
+        assert result.exit_code == 0, result.stderr
+        out = tmp_path / "out" / "volume" / "volume-medium.svg"
+        text = out.read_text(encoding="utf-8")
+        assert 'fill="#e0e0e0"' in text
+        assert 'fill-opacity="0.50"' in text
+
+    def test_invalid_opacity_fails_without_output(
+        self, cli_deps_integration, integration_env, tmp_path
+    ):
+        icons = _opacity_fixture(tmp_path, token="1.5")
+        result = CliRunner().invoke(app, ["render", str(icons)])
+        assert result.exit_code == 1
+        assert "numeric literal in [0, 1]" in result.stderr
+        assert not (tmp_path / "out" / "volume" / "volume-medium.svg").exists()
+
+    def test_unsafe_leaves_invalid_opacity_token(
+        self, cli_deps_integration, integration_env, tmp_path
+    ):
+        icons = _opacity_fixture(tmp_path, token="1.5")
+        result = CliRunner().invoke(app, ["render", str(icons), "--unsafe"])
+        assert result.exit_code == 0, result.stderr
+        out = tmp_path / "out" / "volume" / "volume-medium.svg"
+        text = out.read_text(encoding="utf-8")
+        assert 'fill-opacity="{{OPACITY_BAR_1}}"' in text
+        assert 'fill="#e0e0e0"' in text
+
+    def test_color_family_applies_to_v1_manifests(
+        self, cli_deps_integration, integration_env, integration_icons_yaml
+    ):
+        result = CliRunner().invoke(app, ["render", str(integration_icons_yaml)])
+        assert result.exit_code == 0, result.stderr
+        battery0 = (
+            integration_icons_yaml.parent / "out" / "battery" / "battery-0.svg"
+        ).read_text(encoding="utf-8")
+        assert "#1a1a2e" in battery0
+        assert "{{" not in battery0

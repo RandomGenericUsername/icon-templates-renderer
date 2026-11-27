@@ -1,15 +1,16 @@
 from __future__ import annotations
 
 import os
-import re
 import tempfile
 from pathlib import Path
 
 from icon_templates_renderer.adapters.ruamel_mapping_writer import RuamelMappingWriter
 from icon_templates_renderer.constants import VOCABULARY_FILENAME
+from icon_templates_renderer.domain.enums import TokenFamily
 from icon_templates_renderer.domain.exceptions import (
     ColorSchemeNotFoundError,
     ConfigResolutionError,
+    InvalidOpacityValueError,
     TemplateNotFoundError,
     UnknownTokenError,
 )
@@ -34,20 +35,34 @@ from icon_templates_renderer.domain.models import (
     VariantMappingView,
 )
 from icon_templates_renderer.domain.services import MappingResolutionService
+from icon_templates_renderer.domain.tokens import (
+    is_hex_literal,
+    parse_opacity_literal,
+    token_family,
+)
 from icon_templates_renderer.ports.color_scheme_loader import ColorSchemeLoaderPort
 from icon_templates_renderer.ports.icon_config_loader import IconConfigLoaderPort
 from icon_templates_renderer.ports.mapping_writer import MappingWriterPort
 from icon_templates_renderer.ports.svg_renderer import SvgRendererPort
 from icon_templates_renderer.ports.vocabulary_loader import VocabularyLoaderPort
 
-_HEX_LITERAL_RE = re.compile(r"#[0-9a-fA-F]{6}\Z")
 
+def _validate_mapping_value(
+    placeholder: str, token: str, scheme_keys: set[str], unsafe: bool
+) -> None:
+    """Reject a mapping value the placeholder's family cannot hold.
 
-def _validate_token(token: str, scheme_keys: set[str], unsafe: bool) -> None:
-    """Reject tokens that are neither #rrggbb literals nor scheme keys."""
+    ``OPACITY_*`` takes a numeric literal in ``[0, 1]``; ``COLOR_*`` and every
+    other name keep the v1 rule (a #rrggbb literal or a scheme key). ``unsafe``
+    bypasses the guard exactly as it bypasses the unknown-token rule.
+    """
     if unsafe:
         return
-    if _HEX_LITERAL_RE.match(token) is not None:
+    if token_family(placeholder) is TokenFamily.OPACITY:
+        if parse_opacity_literal(token) is None:
+            raise InvalidOpacityValueError(placeholder, token)
+        return
+    if is_hex_literal(token):
         return
     if token not in scheme_keys:
         raise UnknownTokenError(token)
@@ -157,7 +172,10 @@ class IconRenderer:
                     dict(variant.color_mappings),
                 )
                 for entry in entries:
-                    if not entry.token.startswith("#") and scheme.get(entry.token) is None:
+                    if token_family(entry.placeholder) is TokenFamily.OPACITY:
+                        if parse_opacity_literal(entry.token) is None:
+                            missing.add(entry.token)
+                    elif not entry.token.startswith("#") and scheme.get(entry.token) is None:
                         missing.add(entry.token)
                 variant_views.append(
                     VariantMappingView(
@@ -185,7 +203,9 @@ class IconRenderer:
         """Apply one group- or variant-scoped mapping edit. Atomic unless dry-run."""
         roots = self._require_scheme_root(request.roots)
         scheme = self._color_loader.load(roots.color_scheme)
-        _validate_token(request.token, set(scheme.values), request.unsafe)
+        _validate_mapping_value(
+            request.placeholder, request.token, set(scheme.values), request.unsafe
+        )
         new_text = self._mapping_writer.set_mapping(
             request.yaml_path,
             request.group,
@@ -211,7 +231,9 @@ class IconRenderer:
         """Retarget one vocabulary default; report groups shadowing the placeholder."""
         roots = self._require_scheme_root(request.roots)
         scheme = self._color_loader.load(roots.color_scheme)
-        _validate_token(request.token, set(scheme.values), request.unsafe)
+        _validate_mapping_value(
+            request.placeholder, request.token, set(scheme.values), request.unsafe
+        )
         new_text = self._mapping_writer.set_default(
             request.defaults_path, request.placeholder, request.token
         )

@@ -10,6 +10,7 @@ from icon_templates_renderer.domain.exceptions import (
     ColorSchemeKeyNotFoundError,
     ConfigResolutionError,
     IconRendererError,
+    InvalidOpacityValueError,
     MissingMappingError,
 )
 from icon_templates_renderer.domain.models import (
@@ -204,6 +205,90 @@ class TestPlaceholderSubstitutionService:
     def test_unsafe_leaves_missing_scheme_key_verbatim(self) -> None:
         out = self.service.substitute("{{k}}", _scheme(), True, {"k": "missing_key"})
         assert out == "{{k}}"
+
+
+class TestPlaceholderSubstitutionServiceFamilies:
+    """The schema_major 2 typed value space, per family."""
+
+    def setup_method(self) -> None:
+        self.service = PlaceholderSubstitutionService()
+
+    @pytest.mark.parametrize(
+        ("token", "expected"),
+        [
+            ("0", "0"),
+            ("1", "1"),
+            ("0.5", "0.5"),
+            ("0.50", "0.50"),
+            (".5", ".5"),
+            ("5e-1", "5e-1"),
+        ],
+    )
+    def test_opacity_literal_passes_through_verbatim(self, token: str, expected: str) -> None:
+        out = self.service.substitute('fill-opacity="{{OPACITY_BAR_1}}"', _scheme(), False, {
+            "OPACITY_BAR_1": token
+        })
+        assert out == f'fill-opacity="{expected}"'
+
+    def test_opacity_never_consults_the_scheme(self) -> None:
+        # "0.5" is a valid number even if a scheme happened to define that key.
+        scheme = ColorScheme.from_dict({"0.5": "#123456"})
+        out = self.service.substitute("{{OPACITY_BAR_1}}", scheme, False, {"OPACITY_BAR_1": "0.5"})
+        assert out == "0.5"
+
+    @pytest.mark.parametrize("token", ["-0.1", "1.5", "nan", "inf", "half", ""])
+    def test_invalid_opacity_raises_by_default(self, token: str) -> None:
+        with pytest.raises(InvalidOpacityValueError):
+            self.service.substitute("{{OPACITY_BAR_1}}", _scheme(), False, {"OPACITY_BAR_1": token})
+
+    def test_missing_opacity_mapping_raises_by_default(self) -> None:
+        with pytest.raises(MissingMappingError):
+            self.service.substitute("{{OPACITY_BAR_1}}", _scheme(), False, {})
+
+    def test_unsafe_leaves_invalid_opacity_verbatim(self) -> None:
+        out = self.service.substitute(
+            "{{OPACITY_BAR_1}}", _scheme(), True, {"OPACITY_BAR_1": "1.5"}
+        )
+        assert out == "{{OPACITY_BAR_1}}"
+
+    def test_unsafe_leaves_missing_opacity_verbatim(self) -> None:
+        out = self.service.substitute("{{OPACITY_BAR_1}}", _scheme(), True, {})
+        assert out == "{{OPACITY_BAR_1}}"
+
+    def test_unsafe_still_resolves_valid_opacity(self) -> None:
+        out = self.service.substitute(
+            "{{OPACITY_BAR_1}}", _scheme(), True, {"OPACITY_BAR_1": "0.5"}
+        )
+        assert out == "0.5"
+
+    def test_color_family_is_unchanged(self) -> None:
+        out = self.service.substitute("{{COLOR_ACCENT}}", _scheme(), False, {
+            "COLOR_ACCENT": "foreground"
+        })
+        assert out == "#e0e0e0"
+        out = self.service.substitute("{{COLOR_ACCENT}}", _scheme(), False, {
+            "COLOR_ACCENT": "#ff0066"
+        })
+        assert out == "#ff0066"
+
+    def test_color_family_rejects_a_number(self) -> None:
+        with pytest.raises(ColorSchemeKeyNotFoundError):
+            self.service.substitute("{{COLOR_ACCENT}}", _scheme(), False, {"COLOR_ACCENT": "0.5"})
+
+    def test_other_family_keeps_v1_behavior(self) -> None:
+        out = self.service.substitute("{{FG}}", _scheme(), False, {"FG": "foreground"})
+        assert out == "#e0e0e0"
+        out = self.service.substitute("{{SOLID}}", _scheme(), False, {"SOLID": "#ff0066"})
+        assert out == "#ff0066"
+
+    def test_mixed_families_resolve_together(self) -> None:
+        out = self.service.substitute(
+            '<g fill="{{COLOR_ACCENT}}" fill-opacity="{{OPACITY_BAR_1}}"/>',
+            _scheme(),
+            False,
+            {"COLOR_ACCENT": "foreground", "OPACITY_BAR_1": "0.25"},
+        )
+        assert out == '<g fill="#e0e0e0" fill-opacity="0.25"/>'
 
 
 class TestConfigResolutionError:

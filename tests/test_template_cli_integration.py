@@ -130,6 +130,24 @@ class TestSetPlaceholderIntegration:
         assert result.exit_code == 1
         assert path.read_bytes() == before
 
+    def test_opacity_family_name_accepted(self, cli_deps, tmp_path: Path) -> None:
+        path = tmp_path / "bare.svg"
+        path.write_text(BARE_HEX, encoding="utf-8")
+        result = CliRunner().invoke(
+            app,
+            [
+                "template",
+                "set-placeholder",
+                str(path),
+                "--shape",
+                "1",
+                "--name",
+                "OPACITY_BAR_1",
+            ],
+        )
+        assert result.exit_code == 0, result.stderr
+        assert 'fill="{{OPACITY_BAR_1}}"' in path.read_text(encoding="utf-8")
+
     def test_unknown_shape_rejected_without_write(self, cli_deps, tmp_path: Path) -> None:
         path = tmp_path / "bare.svg"
         path.write_text(BARE_HEX, encoding="utf-8")
