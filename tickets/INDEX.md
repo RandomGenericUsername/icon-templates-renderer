@@ -10,7 +10,7 @@
 
 ## Requirements
 
-(none)
+- [REQ-002-family-typed-substitution](./REQ-002-family-typed-substitution/ticket.md) — Family-typed placeholder substitution and family-aware write verbs | `in-progress` | openspec: family-typed-substitution
 
 ## Bugs
 
