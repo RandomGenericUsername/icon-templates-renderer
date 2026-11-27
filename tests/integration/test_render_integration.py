@@ -148,6 +148,22 @@ class TestRenderOpacityFamilyIntegration:
         assert "numeric literal in [0, 1]" in result.stderr
         assert not (tmp_path / "out" / "volume" / "volume-medium.svg").exists()
 
+    def test_unquoted_numeric_yaml_scalar_accepted(
+        self, cli_deps_integration, integration_env, tmp_path
+    ):
+        # YAML authors may write the opacity value as an unquoted number.
+        icons = _opacity_fixture(tmp_path, token="0.5")
+        icons.write_text(
+            icons.read_text(encoding="utf-8").replace(
+                "OPACITY_BAR_1: '0.5'", "OPACITY_BAR_1: 0.5"
+            ),
+            encoding="utf-8",
+        )
+        result = CliRunner().invoke(app, ["render", str(icons)])
+        assert result.exit_code == 0, result.stderr
+        out = tmp_path / "out" / "volume" / "volume-medium.svg"
+        assert 'fill-opacity="0.5"' in out.read_text(encoding="utf-8")
+
     def test_unsafe_leaves_invalid_opacity_token(
         self, cli_deps_integration, integration_env, tmp_path
     ):

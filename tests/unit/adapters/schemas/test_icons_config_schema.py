@@ -47,6 +47,26 @@ class TestIconGroupSchema:
                 variants=[],
             )
 
+    def test_numeric_mapping_scalars_are_stringified(self) -> None:
+        g = IconGroupSchema(
+            color_mappings={"OPACITY_BAR_1": 0.5, "OPACITY_BAR_2": 1, "COLOR_ACCENT": "primary"},
+            variants=[],
+        )
+        assert g.color_mappings == {
+            "OPACITY_BAR_1": "0.5",
+            "OPACITY_BAR_2": "1",
+            "COLOR_ACCENT": "primary",
+        }
+
+    def test_variant_numeric_mapping_scalars_are_stringified(self) -> None:
+        v = VariantSchema(
+            name="battery-0",
+            template="battery-0.svg",
+            output="battery-0.svg",
+            color_mappings={"OPACITY_BAR_1": 0.25},
+        )
+        assert v.color_mappings == {"OPACITY_BAR_1": "0.25"}
+
     def test_relative_subdir_dirs(self) -> None:
         g = IconGroupSchema(
             template_dir="sub/",
