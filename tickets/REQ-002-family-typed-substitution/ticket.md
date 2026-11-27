@@ -73,9 +73,10 @@ Baseline before any edit: `main` at `dc02932` (clean), `make gates` exit 0 with
 | full suite (all gates) | `make gates` | exit 0; `380 passed` (test), `All checks passed!` (lint), `380 passed` (hermetic), `Resolved 26 packages` (lock-check) |
 | unquoted numeric YAML scalar | render with `OPACITY_BAR_1: 0.5` (no quotes) | exit 0; output `fill-opacity="0.5"` |
 | workflow ↔ Makefile parity | `make ci-gates-parity` | exit 0; `PASS gates=['docs-check', 'hermetic', 'lint', 'lock-check', 'test'] jobs=[…] exempt=['ci-gates-parity', 'release']` |
-| packaging | `make build` | exit 0; `dist/icon_templates_renderer-0.3.1.tar.gz` + `…-0.3.1-py3-none-any.whl` |
-| version surface | `uv run itr --version` | `0.3.1 contract 0.2.0` |
-| release tag | `git describe --tags` | `v0.3.1` |
+| OpenSpec strict | `openspec validate family-typed-substitution --strict` | `Change 'family-typed-substitution' is valid`, exit 0 |
+| packaging | `make build` | exit 0; `dist/icon_templates_renderer-0.3.2.tar.gz` + `…-0.3.2-py3-none-any.whl` |
+| version surface | `uv run itr --version` | `0.3.2 contract 0.2.0` |
+| release tag | `git describe --tags` | `v0.3.2` |
 
 ## Deviations
 
@@ -95,21 +96,25 @@ Baseline before any edit: `main` at `dc02932` (clean), `make gates` exit 0 with
    is contract-coupled to `ags-icme`; slice 4 updates both copies. Editing only
    the vendored copy here would break byte-identity mid-train. New family cases
    live in `tests/unit/domain/test_services.py` instead.
-4. **Minor version (0.3.0), then a patch follow-up (0.3.1).** This adds a
-   capability (the numeric family and the family-aware write guard), so the
-   initial release bumped minor. Exercising the natural hand-authored form
+4. **Minor version (0.3.0), then two patch follow-ups (0.3.1, 0.3.2).** This
+   adds a capability (the numeric family and the family-aware write guard), so
+   the initial release bumped minor. Exercising the natural hand-authored form
    (`OPACITY_BAR_1: 0.5`, unquoted) then found a pydantic string-type
    traceback: the config loader now normalizes numeric YAML scalars to their
-   text form. `v0.3.0` was already cut and is not moved; the fix ships as
-   `v0.3.1` (AGENTS.md §6).
+   text form, cut as `v0.3.1`. The spec edit that recorded it then tripped the
+   OpenSpec `--strict` 500-character requirement warning; splitting the
+   requirement shipped as the docs-only `v0.3.2`. No tag was moved (AGENTS.md
+   §6).
 
 ## Closeout
 
-Five commits on `ticket/REQ-002-family-typed-substitution`: `4529ebb`
-(planning), `188468e` (implementation + tests), `c259188` (v0.3.0 release
-metadata), `6d1886c` (ticket closeout for v0.3.0), then the v0.3.1 follow-up
-(`fix` + `docs` + release metadata). Gates, build and parity are green on the
-final tree; annotated tags `v0.3.0` and `v0.3.1` are cut, and `v0.3.1` is the
-consumer pin. The pin bump in `dotfiles-v3`
-(`dotfiles/provisioning/cli-tools.yaml` + the pinned `dotfiles-provision`
-engine) is a separate commit owned by the parent session and is not made here.
+Commits on `ticket/REQ-002-family-typed-substitution`: `4529ebb` (planning),
+`188468e` (implementation + tests), `c259188` (v0.3.0 release metadata),
+`6d1886c` (v0.3.0 closeout), `3817fab` + `0396e49` + `02db6b5` (v0.3.1
+unquoted-numeric fix), `7ab13c0` (v0.3.1 closeout), `5f9ab30` (strict-spec
+split), `a307b8e` (v0.3.2 release metadata). Gates, build, parity and OpenSpec
+strict are green on the final tree; annotated tags `v0.3.0`, `v0.3.1` and
+`v0.3.2` are cut, and `v0.3.2` is the consumer pin. The pin bump in
+`dotfiles-v3` (`dotfiles/provisioning/cli-tools.yaml` + the pinned
+`dotfiles-provision` engine) is a separate commit owned by the parent session
+and is not made here.
