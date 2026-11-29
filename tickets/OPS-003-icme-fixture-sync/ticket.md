@@ -2,7 +2,7 @@
 id: OPS-003
 title: "Sync the vendored ICME substitution fixture to ags-icme v0.7.0 (16 cases)"
 kind: ops-task
-status: in-progress
+status: done
 lane: direct
 links:
   openspec: none
@@ -47,16 +47,25 @@ without a patch tag, so the `dotfiles-v3` `cli-tools.yaml` pin stays `v0.3.2`.
 ## Evidence
 
 - Source fixture: `ags-icme` v0.7.0, 16 cases.
-  `md5 feca5c47fbf46d446c9ac14f5b5224ad` on both copies after the copy.
+  `md5 feca5c47fbf46d446c9ac14f5b5224ad` on both copies after the copy
+  (`md5sum tests/fixtures/icme-substitution.json ags-icme/tests/fixtures/substitution.json`;
+  `ags-icme` `git show v0.7.0:tests/fixtures/substitution.json | md5sum` → same,
+  `git diff v0.7.0 HEAD -- tests/fixtures/substitution.json` empty).
 - Unmodified agreement test against the 16-case file:
   `uv run --frozen pytest tests/unit/domain/test_substitution_agreement.py -q`
   → `3 failed, 13 passed`, `KeyError: 'InvalidOpacityValueError'` (the icme
   agent's "16/16 with the unmodified itr test" claim does not hold here).
 - After the test change: same command → `23 passed` (16 safe-mode cases +
-  7 `unsafe_expected` cases).
+  7 `unsafe_expected` cases); `--collect-only` → `23 tests collected`.
+- Gates on the ticket branch and again on `main` after the fast-forward:
+  `make gates` → `395 passed` (test + hermetic), `All checks passed!` (ruff),
+  `uv lock --check` clean, docs-check silent → exit 0;
+  `make ci-gates-parity` → `PASS gates=[...]` exit 0.
+- Implementation commit `d789917`; opened by `00abf21`; fast-forwarded to
+  `main` (no merge commit, matching the repo's linear history).
 
 ## Done-when
 
 The vendored fixture is byte-identical to `ags-icme` v0.7.0, the agreement test
 asserts all 16 cases in safe mode plus every `unsafe_expected` case, and
-`make gates` is green on the ticket branch.
+`make gates` is green on the ticket branch. **Met** (see Evidence).

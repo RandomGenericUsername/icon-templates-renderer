@@ -18,7 +18,7 @@
 
 ## Ops tasks
 
-- [OPS-003-icme-fixture-sync](./OPS-003-icme-fixture-sync/ticket.md) — Sync the vendored ICME substitution fixture to `ags-icme` v0.7.0 (16 cases) | `in-progress` | worktree `.worktrees/OPS-003/`, branch `ticket/OPS-003-icme-fixture-sync`
+(none)
 
 ## Spikes
 
@@ -34,3 +34,4 @@
 - [OPS-001-contract-0-2-0](./OPS-001-contract-0-2-0/ticket.md) — Re-pin `cli-invocation-contract` (contracts) v0.2.0 and release `itr` v0.2.0 | `done` | openspec: none (pin + release bump, no capability change); tag `v0.2.0`
 - [OPS-002-contract-conformance-test](./OPS-002-contract-conformance-test/ticket.md) — Prove itr's own side of the CLI invocation contract in the test suite and CI | `done` | openspec: none (test-only slice)
 - [REQ-002-family-typed-substitution](./REQ-002-family-typed-substitution/ticket.md) — Family-typed placeholder substitution and family-aware write verbs | `done` | openspec: family-typed-substitution; tags `v0.3.0`, `v0.3.1`, `v0.3.2`
+- [OPS-003-icme-fixture-sync](./OPS-003-icme-fixture-sync/ticket.md) — Sync the vendored ICME substitution fixture to `ags-icme` v0.7.0 (16 cases) | `done` | openspec: none (tests-only slice, no tag)
