@@ -10,7 +10,7 @@
 
 ## Requirements
 
-(none)
+- [REQ-003-manifest-row-verbs](./REQ-003-manifest-row-verbs/ticket.md) — Manifest row verbs: style, category and guarded delete (schema_major 2) | `in-progress` | openspec: manifest-row-verbs
 
 ## Bugs
 
