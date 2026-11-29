@@ -6,6 +6,36 @@ Notable changes to the `icon-templates-renderer` repo. Format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+Manifest row verbs for the schema_major 2 icons contract (REQ-003, the
+`ags-icme` Icon Workbench follow-up). Existing verbs are unchanged.
+
+### Added
+
+- `itr manifest add-group` creates a category row (`surface`, `serves`, an empty
+  `variants` list); surfaces are the three schema classes and `serves` defaults
+  to `[surface]`.
+- `itr manifest add-style` declares a style on a group. An unstyled group gains
+  `[default, <new>]` and its existing rows are stamped `style: default`, so the
+  result stays valid for the styled-group rule.
+- `itr manifest add-variant` writes one `state x style` row (`name`, `state`,
+  `style`, `template`, `output`, optional `color_mappings`). Style is required
+  and declared for a styled group, refused for an unstyled one; `(state, style)`
+  and the variant name are unique; template/output shapes are checked.
+- `itr manifest delete-variant` removes an unmapped row and refuses a variant
+  named by `bar_mappings.states`, naming the mapped states.
+- `--mapping TOKEN=VALUE` on `add-group` / `add-variant` applies the family-typed
+  value guard: `COLOR_*` is a role or `#rrggbb`, `OPACITY_*` is a numeric
+  literal in `0..1`; `--vocabulary` additionally requires declared roles.
+- `domain/manifest.py` carries the surface/style/state/output/role grammars
+  mirrored from the `dotfiles-assets` validator.
+
+### Changed
+
+- The new `manifest` sub-app owns row shapes; `mapping` keeps token values and
+  `register`. No existing verb changes.
+
 ## [0.3.2] - 2026-11-27
 
 Release hygiene for the v0.3.1 follow-up.
