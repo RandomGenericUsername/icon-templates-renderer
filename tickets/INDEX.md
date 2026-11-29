@@ -18,7 +18,7 @@
 
 ## Ops tasks
 
-(none)
+- [OPS-003-icme-fixture-sync](./OPS-003-icme-fixture-sync/ticket.md) — Sync the vendored ICME substitution fixture to `ags-icme` v0.7.0 (16 cases) | `in-progress` | worktree `.worktrees/OPS-003/`, branch `ticket/OPS-003-icme-fixture-sync`
 
 ## Spikes
 
