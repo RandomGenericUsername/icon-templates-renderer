@@ -6,9 +6,12 @@ from icon_templates_renderer.domain.exceptions import (
     ColorSchemeKeyNotFoundError,
     ColorSchemeNotFoundError,
     ConfigResolutionError,
+    DuplicateManifestEntryError,
     IconNotFoundError,
     IconRendererError,
+    InvalidManifestFieldError,
     InvalidYamlError,
+    MappedVariantDeleteError,
     MissingMappingError,
     TemplateNotFoundError,
 )
@@ -23,8 +26,29 @@ def test_hierarchy() -> None:
         MissingMappingError("k"),
         ColorSchemeKeyNotFoundError("k", "v"),
         ConfigResolutionError("templates_dir", ("--template-dir",)),
+        DuplicateManifestEntryError("Style", "bold", "in group 'network'"),
+        InvalidManifestFieldError("surface", "glass", "must be a surface"),
+        MappedVariantDeleteError("battery", "battery-0", ("discharging-0",)),
     ):
         assert isinstance(exc, IconRendererError)
+
+
+def test_duplicate_manifest_entry_message() -> None:
+    exc = DuplicateManifestEntryError("Style", "bold", "in group 'network'")
+    assert str(exc) == "Style 'bold' already exists in group 'network'"
+
+
+def test_invalid_manifest_field_message() -> None:
+    exc = InvalidManifestFieldError("surface", "glass", "must be a surface class")
+    assert str(exc) == "Invalid manifest field 'surface' value 'glass': must be a surface class"
+
+
+def test_mapped_variant_delete_message() -> None:
+    exc = MappedVariantDeleteError("battery", "battery-0", ("discharging-0", "charging-0"))
+    message = str(exc)
+    assert "battery-0" in message
+    assert "discharging-0, charging-0" in message
+    assert "retarget bar_mappings.states" in message
 
 
 def test_icon_not_found_message() -> None:

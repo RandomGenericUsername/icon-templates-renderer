@@ -109,6 +109,40 @@ class ConfigResolutionError(IconRendererError):
         super().__init__(f"Could not resolve required root '{name}'. Set it via {hint}.")
 
 
+class DuplicateManifestEntryError(IconRendererError):
+    """A manifest row the verb would add already exists in its scope."""
+
+    def __init__(self, kind: str, name: str, scope: str) -> None:
+        self.kind = kind
+        self.name = name
+        self.scope = scope
+        super().__init__(f"{kind} '{name}' already exists {scope}")
+
+
+class InvalidManifestFieldError(IconRendererError):
+    """A manifest row field or token/value pair violates the schema_major 2 contract."""
+
+    def __init__(self, field: str, value: str, rule: str) -> None:
+        self.field = field
+        self.value = value
+        self.rule = rule
+        super().__init__(f"Invalid manifest field '{field}' value '{value}': {rule}")
+
+
+class MappedVariantDeleteError(IconRendererError):
+    """A variant named by ``bar_mappings.states`` cannot be deleted."""
+
+    def __init__(self, group: str, variant: str, states: tuple[str, ...]) -> None:
+        self.group = group
+        self.variant = variant
+        self.states = states
+        mapped = ", ".join(states)
+        super().__init__(
+            f"Variant '{variant}' in group '{group}' is the target of state(s) {mapped};"
+            " retarget bar_mappings.states before deleting it"
+        )
+
+
 class TemplateWriteError(IconRendererError):
     """Base exception for template file write errors."""
 
@@ -144,11 +178,14 @@ __all__ = [
     "ColorSchemeKeyNotFoundError",
     "ColorSchemeNotFoundError",
     "ConfigResolutionError",
+    "DuplicateManifestEntryError",
     "IconNotFoundError",
     "IconRendererError",
+    "InvalidManifestFieldError",
     "InvalidOpacityValueError",
     "InvalidPlaceholderNameError",
     "InvalidYamlError",
+    "MappedVariantDeleteError",
     "MissingMappingError",
     "TemplateNotFoundError",
     "TemplatePaintAttributeError",

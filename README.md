@@ -15,6 +15,7 @@ itr render ICONS_YAML [--icon NAME] [--unsafe] [--template-dir DIR] \
 itr list ICONS_YAML [--icon NAME] [--config FILE]
 itr validate ICONS_YAML [--icon NAME] [--config FILE]
 itr mapping show|set|set-default|register ...
+itr manifest add-group|add-style|add-variant|delete-variant ...
 itr template analyze|scan|set-placeholder ...
 itr --version
 ```
@@ -32,6 +33,38 @@ Placeholder names carry their value space. `{{COLOR_*}}` resolves through the co
 verbatim. Any other name keeps the v1 behaviour. In unsafe mode an unresolved or invalid
 placeholder is left verbatim. Write verbs (`mapping set`, `mapping set-default`) apply the same
 rule before writing. See [`docs/TOKEN-FAMILIES.md`](docs/TOKEN-FAMILIES.md).
+
+## Manifest rows (schema_major 2)
+
+`itr manifest` writes the `icons.yaml` rows the Icon Workbench stages. Every verb is a
+comment-preserving YAML edit; a refusal leaves the file byte-identical.
+
+```console
+itr manifest add-group  ICONS --group NAME --surface {wallpaper,dark-glass,solid} \
+                            [--serves SURFACE ...] [--mapping TOKEN=VALUE ...]
+itr manifest add-style  ICONS --group NAME --style STYLE
+itr manifest add-variant ICONS --group NAME --variant NAME --template REL --output FILE \
+                            [--state STATE] [--style STYLE] [--mapping TOKEN=VALUE ...]
+itr manifest delete-variant ICONS --group NAME --variant NAME
+```
+
+- `add-group` writes a category row (`surface`, `serves`, `variants: []`); add its variants
+  next. `serves` defaults to `[surface]` and must contain it; a duplicate group is refused.
+- `add-style` appends to the group's `styles`. An unstyled group becomes
+  `[default, STYLE]` and its existing rows are stamped `style: default`, so the result stays
+  schema-valid. A group whose `bar_mappings.states` table is keyed differently from the states
+  its rows draw is refused (styling it would leave those states unselected).
+- `add-variant` writes one `state x style` row. `--style` is required and must be declared for a
+  styled group, refused for an unstyled one; `(state, style)` and the name are unique. `template`
+  stays relative with forward slashes and no `..`; `output` is a bare file name.
+- `delete-variant` refuses a variant named by `bar_mappings.states` (the consumer's fixed state
+  selector) and leaves the file unchanged on every refusal.
+- `--mapping` values are family-typed: `COLOR_*` takes a `#rrggbb` literal or a snake_case role
+  (not a `colorN` carrier or a producer alias), `OPACITY_*` a numeric literal in `0..1`. Add
+  `--vocabulary vocabulary.json` to require COLOR roles to be declared there.
+
+Existing verbs (`mapping set`, `set-default`, `register`, `template set-placeholder`) are
+unchanged.
 
 ## Settings and path resolution
 

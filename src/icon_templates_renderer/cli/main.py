@@ -7,6 +7,7 @@ import typer
 from cli_invocation_contract import CONTRACT_VERSION
 
 from icon_templates_renderer.cli.list_cmd import list_command
+from icon_templates_renderer.cli.manifest import manifest_app
 from icon_templates_renderer.cli.mapping import mapping_app
 from icon_templates_renderer.cli.render import render_command
 from icon_templates_renderer.cli.template import template_app
@@ -104,4 +105,5 @@ app.command("validate", help="Validate the YAML and all referenced files without
     validate_command
 )
 app.add_typer(mapping_app, name="mapping")
+app.add_typer(manifest_app, name="manifest")
 app.add_typer(template_app, name="template")

@@ -10,10 +10,24 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
 
 from icon_templates_renderer.domain.exceptions import (
+    DuplicateManifestEntryError,
     IconNotFoundError,
+    InvalidManifestFieldError,
     InvalidYamlError,
+    MappedVariantDeleteError,
     UnknownPlaceholderError,
     VariantNotFoundError,
+)
+from icon_templates_renderer.domain.manifest import (
+    validate_group_name,
+    validate_output_name,
+    validate_serves,
+    validate_state_name,
+    validate_style_name,
+    validate_surface,
+    validate_template_path,
+    validate_token_map,
+    validate_variant_name,
 )
 
 _INDENT_RE = re.compile(r"^( +)\S")
@@ -102,13 +116,223 @@ class RuamelMappingWriter:
             raise InvalidYamlError(f"'variants' must be a list in {yaml_path}")
         for entry in variants:
             if isinstance(entry, dict) and entry.get("name") == variant:
-                raise InvalidYamlError(
-                    f"Variant '{variant}' already exists in {yaml_path}"
-                )
-        variants.append(
-            CommentedMap({"name": variant, "template": template, "output": output})
-        )
+                raise InvalidYamlError(f"Variant '{variant}' already exists in {yaml_path}")
+        variants.append(CommentedMap({"name": variant, "template": template, "output": output}))
         return self._dump(data, yaml)
+
+    def add_group(
+        self,
+        yaml_path: Path,
+        group: str,
+        surface: str,
+        serves: list[str] | None = None,
+        mappings: dict[str, str] | None = None,
+        *,
+        roles: set[str] | None = None,
+        baseline_keys: set[tuple[str, str, str]] | None = None,
+    ) -> str:
+        """Append a category row (``surface`` + ``serves``) with no variants yet."""
+        data, yaml = self._load(yaml_path)
+        validate_group_name(group)
+        validate_surface(surface)
+        resolved_serves = validate_serves(surface, serves)
+        resolved_mappings = validate_token_map(
+            mappings, scope=group, roles=roles, baseline_keys=baseline_keys
+        )
+        if group in data:
+            raise DuplicateManifestEntryError("Group", group, f"in {yaml_path}")
+        entry = CommentedMap()
+        entry["surface"] = surface
+        entry["serves"] = list(resolved_serves)
+        if resolved_mappings:
+            entry["color_mappings"] = CommentedMap(resolved_mappings)
+        entry["variants"] = []
+        data[group] = entry
+        return self._dump(data, yaml)
+
+    def add_style(self, yaml_path: Path, group: str, style: str) -> str:
+        """Declare a style on a group, keeping an unstyled group's rows valid."""
+        data, yaml = self._load(yaml_path)
+        validate_style_name(style)
+        group_node = self._require_group(data, group, yaml_path)
+        styles = group_node.get("styles")
+        if styles is None:
+            missing_states = self._states_missing_rows(group_node)
+            if missing_states:
+                raise InvalidManifestFieldError(
+                    "styles",
+                    style,
+                    f"group '{group}' has a bar_mappings.states table keyed differently"
+                    f" from the state(s) its rows draw ({', '.join(missing_states)});"
+                    " styling it would leave those states unselected",
+                )
+            styles = ["default"] if style == "default" else ["default", style]
+            self._insert_before(group_node, "variants", "styles", styles)
+            variants = group_node.get("variants")
+            if isinstance(variants, list):
+                for entry in variants:
+                    if isinstance(entry, dict) and "style" not in entry:
+                        entry["style"] = "default"
+            return self._dump(data, yaml)
+        if not isinstance(styles, list):
+            raise InvalidYamlError(f"'styles' must be a list in {yaml_path}")
+        if style in styles:
+            raise DuplicateManifestEntryError("Style", style, f"in group '{group}'")
+        styles.append(style)
+        return self._dump(data, yaml)
+
+    def add_variant_row(
+        self,
+        yaml_path: Path,
+        group: str,
+        variant: str,
+        template: str,
+        output: str,
+        style: str | None = None,
+        state: str | None = None,
+        mappings: dict[str, str] | None = None,
+        *,
+        roles: set[str] | None = None,
+        baseline_keys: set[tuple[str, str, str]] | None = None,
+    ) -> str:
+        """Append one ``state x style`` variant row to an existing group."""
+        data, yaml = self._load(yaml_path)
+        validate_variant_name(variant)
+        validate_template_path(template)
+        validate_output_name(output)
+        group_node = self._require_group(data, group, yaml_path)
+        styles = group_node.get("styles")
+        if styles is not None and not isinstance(styles, list):
+            raise InvalidYamlError(f"'styles' must be a list in {yaml_path}")
+        declared_styles = list(styles or [])
+        if declared_styles:
+            if style is None:
+                raise InvalidManifestFieldError(
+                    "style",
+                    "",
+                    f"is required because group '{group}' declares styles {declared_styles!r}",
+                )
+            validate_style_name(style)
+            if style not in declared_styles:
+                raise InvalidManifestFieldError(
+                    "style",
+                    style,
+                    f"is not declared in group '{group}' styles {declared_styles!r}",
+                )
+        else:
+            if style is not None:
+                raise InvalidManifestFieldError(
+                    "style",
+                    style,
+                    f"group '{group}' declares no styles axis",
+                )
+        effective_state = validate_state_name(state if state is not None else variant)
+        default_style = declared_styles[0] if declared_styles else "default"
+        cell_style = style if style is not None else default_style
+        resolved_mappings = validate_token_map(
+            mappings, scope=f"{group}/{variant}", roles=roles, baseline_keys=baseline_keys
+        )
+
+        variants = group_node.get("variants")
+        if variants is None:
+            variants = []
+            group_node["variants"] = variants
+        if not isinstance(variants, list):
+            raise InvalidYamlError(f"'variants' must be a list in {yaml_path}")
+        for entry in variants:
+            if isinstance(entry, dict) and entry.get("name") == variant:
+                raise DuplicateManifestEntryError("Variant", variant, f"in group '{group}'")
+        for entry in variants:
+            if not isinstance(entry, dict):
+                continue
+            entry_state = entry.get("state", entry.get("name"))
+            entry_style = entry.get("style", default_style)
+            if (entry_state, entry_style) == (effective_state, cell_style):
+                raise DuplicateManifestEntryError(
+                    "Variant cell",
+                    f"({effective_state}, {cell_style})",
+                    f"in group '{group}'",
+                )
+        row = CommentedMap({"name": variant})
+        if state is not None or declared_styles:
+            row["state"] = effective_state
+        if style is not None:
+            row["style"] = style
+        row["template"] = template
+        row["output"] = output
+        if resolved_mappings:
+            row["color_mappings"] = CommentedMap(resolved_mappings)
+        variants.append(row)
+        return self._dump(data, yaml)
+
+    def delete_variant(self, yaml_path: Path, group: str, variant: str) -> str:
+        """Remove a variant row unless ``bar_mappings.states`` maps a state to it."""
+        data, yaml = self._load(yaml_path)
+        group_node = self._require_group(data, group, yaml_path)
+        variants = group_node.get("variants")
+        if not isinstance(variants, list):
+            raise InvalidYamlError(f"'variants' must be a list in {yaml_path}")
+        index = next(
+            (
+                position
+                for position, entry in enumerate(variants)
+                if isinstance(entry, dict) and entry.get("name") == variant
+            ),
+            None,
+        )
+        if index is None:
+            raise VariantNotFoundError(variant, group)
+        mapped = self._mapped_states(group_node, variant)
+        if mapped:
+            raise MappedVariantDeleteError(group, variant, mapped)
+        del variants[index]
+        return self._dump(data, yaml)
+
+    @staticmethod
+    def _states_missing_rows(group_node: dict[str, Any]) -> list[str]:
+        bar_mappings = group_node.get("bar_mappings")
+        if not isinstance(bar_mappings, dict):
+            return []
+        states = bar_mappings.get("states")
+        if not isinstance(states, dict) or not states:
+            return []
+        variants = group_node.get("variants")
+        if not isinstance(variants, list):
+            return []
+        missing: list[str] = []
+        for entry in variants:
+            if not isinstance(entry, dict):
+                continue
+            state = str(entry.get("state", entry.get("name")))
+            if state not in states and state not in missing:
+                missing.append(state)
+        return missing
+
+    @staticmethod
+    def _mapped_states(group_node: dict[str, Any], variant: str) -> tuple[str, ...]:
+        bar_mappings = group_node.get("bar_mappings")
+        if not isinstance(bar_mappings, dict):
+            return ()
+        states = bar_mappings.get("states")
+        if not isinstance(states, dict):
+            return ()
+        return tuple(sorted(str(key) for key, value in states.items() if value == variant))
+
+    @staticmethod
+    def _require_group(data: dict[str, Any], group: str, yaml_path: Path) -> dict[str, Any]:
+        group_node = data.get(group)
+        if group_node is None:
+            raise IconNotFoundError(group, yaml_path)
+        if not isinstance(group_node, dict):
+            raise InvalidYamlError(f"Icon '{group}' must be a mapping in {yaml_path}")
+        return group_node
+
+    @staticmethod
+    def _insert_before(node: dict[str, Any], before: str, key: str, value: Any) -> None:
+        if before in node:
+            node.insert(list(node.keys()).index(before), key, value)
+        else:
+            node[key] = value
 
     def diff(self, yaml_path: Path, new_text: str) -> str:
         old_text = yaml_path.read_text(encoding="utf-8")
