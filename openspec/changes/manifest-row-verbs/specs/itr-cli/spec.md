@@ -21,12 +21,19 @@ group SHALL be refused without writing.
 `itr manifest add-style ICONS_YAML --group NAME --style STYLE` SHALL append
 `STYLE` to the group's `styles`. When the group declares no `styles`, it SHALL
 become `[default, STYLE]` (or `[default]` for `STYLE=default`) and every
-existing variant SHALL be stamped `style: default`. A duplicate style and a
-name outside the lowercase style grammar SHALL be refused without writing.
+existing variant SHALL be stamped `style: default`. A group whose
+`bar_mappings.states` table is keyed differently from the states its rows draw
+SHALL be refused (styling it would leave those states unselected). A duplicate
+style and a name outside the lowercase style grammar SHALL be refused without
+writing.
 
 #### Scenario: first non-default style
-- **WHEN** the group has no `styles` and `--style bold` is passed
+- **WHEN** an unstyled group with no state table and `--style bold` is passed
 - **THEN** `styles: [default, bold]` is written and every existing row carries `style: default`
+
+#### Scenario: mismatched state table
+- **WHEN** `bar_mappings.states` is keyed `discharging-0` but the rows default to state `battery-0`
+- **THEN** adding the first style exits 1 and the file is byte-identical
 
 #### Scenario: duplicate style
 - **WHEN** the group already declares `bold`
