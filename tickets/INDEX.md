@@ -11,6 +11,7 @@
 ## Requirements
 
 - [REQ-003-manifest-row-verbs](./REQ-003-manifest-row-verbs/ticket.md) — Manifest row verbs: style, category and guarded delete (schema_major 2) | `done` | openspec: manifest-row-verbs; tag `v0.4.0`
+- [REQ-004-surface-style-verb](./REQ-004-surface-style-verb/ticket.md) — Surface style selection verb (`surface_styles` write) | `in-progress` | openspec: surface-style-verb
 
 ## Bugs
 
