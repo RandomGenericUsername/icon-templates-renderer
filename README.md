@@ -15,7 +15,7 @@ itr render ICONS_YAML [--icon NAME] [--unsafe] [--template-dir DIR] \
 itr list ICONS_YAML [--icon NAME] [--config FILE]
 itr validate ICONS_YAML [--icon NAME] [--config FILE]
 itr mapping show|set|set-default|register ...
-itr manifest add-group|add-style|add-variant|delete-variant ...
+itr manifest add-group|add-style|set-surface-style|add-variant|delete-variant ...
 itr template analyze|scan|set-placeholder ...
 itr --version
 ```
@@ -43,6 +43,8 @@ comment-preserving YAML edit; a refusal leaves the file byte-identical.
 itr manifest add-group  ICONS --group NAME --surface {wallpaper,dark-glass,solid} \
                             [--serves SURFACE ...] [--mapping TOKEN=VALUE ...]
 itr manifest add-style  ICONS --group NAME --style STYLE
+itr manifest set-surface-style ICONS --group NAME --surface SURFACE --style STYLE
+itr manifest set-surface-style ICONS --group NAME --surface SURFACE --unset
 itr manifest add-variant ICONS --group NAME --variant NAME --template REL --output FILE \
                             [--state STATE] [--style STYLE] [--mapping TOKEN=VALUE ...]
 itr manifest delete-variant ICONS --group NAME --variant NAME
@@ -54,6 +56,12 @@ itr manifest delete-variant ICONS --group NAME --variant NAME
   `[default, STYLE]` and its existing rows are stamped `style: default`, so the result stays
   schema-valid. A group whose `bar_mappings.states` table is keyed differently from the states
   its rows draw is refused (styling it would leave those states unselected).
+- `set-surface-style` writes `surface_styles[SURFACE] = STYLE`: the declared style a served
+  surface renders. Any declared style is selectable on any served surface (the corrected
+  v1.1.1 contract); the group must declare `styles`, `SURFACE` must be one it `serves`, and
+  `STYLE` must be declared. `--unset` removes the entry so the surface falls back to
+  `styles[0]`; the map itself is removed when its last entry goes. `bar_mappings.states` is
+  never touched.
 - `add-variant` writes one `state x style` row. `--style` is required and must be declared for a
   styled group, refused for an unstyled one; `(state, style)` and the name are unique. `template`
   stays relative with forward slashes and no `..`; `output` is a bare file name.

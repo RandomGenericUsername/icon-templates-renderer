@@ -10,6 +10,7 @@ from icon_templates_renderer.domain.exceptions import (
     DuplicateManifestEntryError,
     IconNotFoundError,
     InvalidManifestFieldError,
+    InvalidYamlError,
     MappedVariantDeleteError,
     VariantNotFoundError,
 )
@@ -387,3 +388,211 @@ class TestDeleteVariant:
     def test_missing_group_rejected(self, manifest_path: Path) -> None:
         with pytest.raises(IconNotFoundError):
             RuamelMappingWriter().delete_variant(manifest_path, "nope", "x")
+
+
+def _surface_manifest(surface_styles: str = "") -> str:
+    map_block = f"  surface_styles:\n{surface_styles}" if surface_styles else ""
+    return HEADER + (
+        "bluetooth:\n"
+        "  surface: wallpaper\n"
+        "  serves:\n"
+        "    - wallpaper\n"
+        "    - dark-glass\n"
+        "    - solid\n"
+        "  styles:\n"
+        "    - rune\n"
+        "    - badge\n"
+        f"{map_block}"
+        "  color_mappings:\n"
+        "    COLOR_FOREGROUND: on_backdrop\n"
+        "  variants:\n"
+        "    - name: bluetooth-on\n"
+        "      state: bluetooth-on\n"
+        "      style: rune\n"
+        "      template: status-bar/bluetooth/on/default/icon.svg\n"
+        "      output: bluetooth-on.svg\n"
+        "  bar_mappings:\n"
+        "    states:\n"
+        "      on: bluetooth-on\n"
+        "network:\n"
+        "  surface: wallpaper\n"
+        "  serves:\n"
+        "    - wallpaper\n"
+        "  styles:\n"
+        "    - default\n"
+        "    - bold\n"
+        "  variants: []\n"
+        "ui:\n"
+        "  surface: dark-glass\n"
+        "  variants: []\n"
+    )
+
+
+@pytest.fixture
+def surface_manifest_path(tmp_path: Path) -> Path:
+    path = tmp_path / "icons.yaml"
+    path.write_text(_surface_manifest(), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def mapped_manifest_path(tmp_path: Path) -> Path:
+    path = tmp_path / "icons.yaml"
+    path.write_text(
+        _surface_manifest(
+            "    wallpaper: rune\n"
+            "    dark-glass: badge\n"
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+class TestSetSurfaceStyle:
+    def test_writes_map_before_color_mappings(self, surface_manifest_path: Path) -> None:
+        new_text = RuamelMappingWriter().set_surface_style(
+            surface_manifest_path, "bluetooth", "dark-glass", "badge"
+        )
+        assert _load(new_text)["bluetooth"]["surface_styles"] == {"dark-glass": "badge"}
+        block = new_text.split("bluetooth:\n", 1)[1]
+        assert block.index("  surface_styles:") < block.index("  color_mappings:")
+        assert block.index("  color_mappings:") < block.index("  variants:")
+        assert "# icons manifest" in new_text
+        assert surface_manifest_path.read_text(encoding="utf-8") == _surface_manifest()
+
+    def test_any_declared_style_is_selectable_on_any_served_surface(
+        self, surface_manifest_path: Path
+    ) -> None:
+        # Corrected contract: the `rune` rows sit on wallpaper, but `solid` may
+        # still select it -- surface -> style is not tied to row placement.
+        new_text = RuamelMappingWriter().set_surface_style(
+            surface_manifest_path, "bluetooth", "solid", "rune"
+        )
+        assert _load(new_text)["bluetooth"]["surface_styles"] == {"solid": "rune"}
+
+    def test_updates_existing_entry(self, mapped_manifest_path: Path) -> None:
+        before = _load(mapped_manifest_path.read_text(encoding="utf-8"))
+        new_text = RuamelMappingWriter().set_surface_style(
+            mapped_manifest_path, "bluetooth", "dark-glass", "rune"
+        )
+        after = _load(new_text)
+        assert after["bluetooth"]["surface_styles"] == {
+            "wallpaper": "rune",
+            "dark-glass": "rune",
+        }
+        assert after["bluetooth"]["bar_mappings"] == before["bluetooth"]["bar_mappings"]
+
+    def test_unset_entry_keeps_remaining_map(self, mapped_manifest_path: Path) -> None:
+        new_text = RuamelMappingWriter().set_surface_style(
+            mapped_manifest_path, "bluetooth", "wallpaper", unset=True
+        )
+        assert _load(new_text)["bluetooth"]["surface_styles"] == {"dark-glass": "badge"}
+
+    def test_unset_last_entry_removes_the_map(self, tmp_path: Path) -> None:
+        path = tmp_path / "icons.yaml"
+        path.write_text(_surface_manifest("    wallpaper: rune\n"), encoding="utf-8")
+        new_text = RuamelMappingWriter().set_surface_style(
+            path, "bluetooth", "wallpaper", unset=True
+        )
+        assert "surface_styles" not in _load(new_text)["bluetooth"]
+        assert "surface_styles" not in new_text
+
+    def test_unset_absent_entry_is_byte_identical(self, surface_manifest_path: Path) -> None:
+        before = surface_manifest_path.read_text(encoding="utf-8")
+        new_text = RuamelMappingWriter().set_surface_style(
+            surface_manifest_path, "bluetooth", "dark-glass", unset=True
+        )
+        assert new_text == before
+
+    def test_null_map_is_replaced_not_duplicated(self, tmp_path: Path) -> None:
+        path = tmp_path / "icons.yaml"
+        path.write_text(
+            _surface_manifest().replace(
+                "  color_mappings:\n", "  surface_styles:\n  color_mappings:\n"
+            ),
+            encoding="utf-8",
+        )
+        new_text = RuamelMappingWriter().set_surface_style(
+            path, "bluetooth", "wallpaper", "rune"
+        )
+        assert new_text.count("surface_styles:") == 1
+        assert _load(new_text)["bluetooth"]["surface_styles"] == {"wallpaper": "rune"}
+
+    def test_unset_removes_an_empty_map(self, tmp_path: Path) -> None:
+        path = tmp_path / "icons.yaml"
+        path.write_text(
+            _surface_manifest().replace(
+                "  color_mappings:\n", "  surface_styles: {}\n  color_mappings:\n"
+            ),
+            encoding="utf-8",
+        )
+        new_text = RuamelMappingWriter().set_surface_style(
+            path, "bluetooth", "wallpaper", unset=True
+        )
+        assert "surface_styles" not in _load(new_text)["bluetooth"]
+
+    def test_missing_group_rejected(self, surface_manifest_path: Path) -> None:
+        before = surface_manifest_path.read_text(encoding="utf-8")
+        with pytest.raises(IconNotFoundError):
+            RuamelMappingWriter().set_surface_style(
+                surface_manifest_path, "nope", "wallpaper", "rune"
+            )
+        assert surface_manifest_path.read_text(encoding="utf-8") == before
+
+    def test_group_without_styles_rejected(self, surface_manifest_path: Path) -> None:
+        before = surface_manifest_path.read_text(encoding="utf-8")
+        with pytest.raises(InvalidManifestFieldError, match="declares no styles axis"):
+            RuamelMappingWriter().set_surface_style(
+                surface_manifest_path, "ui", "dark-glass", "default"
+            )
+        assert surface_manifest_path.read_text(encoding="utf-8") == before
+
+    def test_unserved_surface_rejected(self, surface_manifest_path: Path) -> None:
+        before = surface_manifest_path.read_text(encoding="utf-8")
+        with pytest.raises(InvalidManifestFieldError, match="not a served surface"):
+            RuamelMappingWriter().set_surface_style(
+                surface_manifest_path, "network", "dark-glass", "default"
+            )
+        assert surface_manifest_path.read_text(encoding="utf-8") == before
+
+    def test_undeclared_style_rejected(self, surface_manifest_path: Path) -> None:
+        before = surface_manifest_path.read_text(encoding="utf-8")
+        with pytest.raises(InvalidManifestFieldError, match="not a declared style"):
+            RuamelMappingWriter().set_surface_style(
+                surface_manifest_path, "network", "wallpaper", "rounded"
+            )
+        assert surface_manifest_path.read_text(encoding="utf-8") == before
+
+    @pytest.mark.parametrize("style", ["Bold", "1bold", "bo ld", ""])
+    def test_invalid_style_name_rejected(self, surface_manifest_path: Path, style: str) -> None:
+        with pytest.raises(InvalidManifestFieldError, match="style"):
+            RuamelMappingWriter().set_surface_style(
+                surface_manifest_path, "network", "wallpaper", style
+            )
+
+    @pytest.mark.parametrize("surface", ["glass", "", "WALLPAPER"])
+    def test_invalid_surface_name_rejected(
+        self, surface_manifest_path: Path, surface: str
+    ) -> None:
+        with pytest.raises(InvalidManifestFieldError, match="surface"):
+            RuamelMappingWriter().set_surface_style(
+                surface_manifest_path, "bluetooth", surface, "rune"
+            )
+
+    def test_missing_style_rejected(self, surface_manifest_path: Path) -> None:
+        with pytest.raises(InvalidManifestFieldError, match="is required unless --unset"):
+            RuamelMappingWriter().set_surface_style(
+                surface_manifest_path, "bluetooth", "wallpaper"
+            )
+
+    def test_non_mapping_surface_styles_rejected(self, tmp_path: Path) -> None:
+        path = tmp_path / "icons.yaml"
+        path.write_text(_surface_manifest("    - wallpaper\n"), encoding="utf-8")
+        with pytest.raises(InvalidYamlError, match="must be a mapping"):
+            RuamelMappingWriter().set_surface_style(path, "bluetooth", "wallpaper", "rune")
+
+    def test_unset_group_without_styles_rejected(self, surface_manifest_path: Path) -> None:
+        with pytest.raises(InvalidManifestFieldError, match="declares no styles axis"):
+            RuamelMappingWriter().set_surface_style(
+                surface_manifest_path, "ui", "dark-glass", unset=True
+            )

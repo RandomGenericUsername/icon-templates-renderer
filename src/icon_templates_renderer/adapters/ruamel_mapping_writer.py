@@ -181,6 +181,113 @@ class RuamelMappingWriter:
         styles.append(style)
         return self._dump(data, yaml)
 
+    def set_surface_style(
+        self,
+        yaml_path: Path,
+        group: str,
+        surface: str,
+        style: str | None = None,
+        *,
+        unset: bool = False,
+    ) -> str:
+        """Select the style a surface renders (``surface_styles[surface]``).
+
+        ``surface`` must be one the group serves and ``style`` one the group
+        declares; any declared style is selectable on any served surface. With
+        ``unset`` the entry is removed (the surface falls back to ``styles[0]``)
+        and the map itself is removed when the last entry goes.
+        """
+        data, yaml = self._load(yaml_path)
+        group_node = self._require_group(data, group, yaml_path)
+        validate_surface(surface)
+        declared_styles = self._declared_styles(group_node, group, yaml_path)
+        served = self._served_surfaces(group_node, yaml_path)
+        if surface not in served:
+            raise InvalidManifestFieldError(
+                "surface",
+                surface,
+                f"is not a served surface of group '{group}' ({', '.join(served)})",
+            )
+
+        target = group_node.get("surface_styles")
+        if target is not None and not isinstance(target, dict):
+            raise InvalidYamlError(f"'surface_styles' must be a mapping in {yaml_path}")
+
+        if unset:
+            if target is None:
+                if "surface_styles" in group_node:
+                    # `surface_styles:` with no entries is an empty optional map.
+                    del group_node["surface_styles"]
+                    return self._dump(data, yaml)
+                # Idempotent: an absent entry is already the fallback state.
+                return yaml_path.read_text(encoding="utf-8")
+            if surface not in target:
+                if not target:
+                    del group_node["surface_styles"]
+                    return self._dump(data, yaml)
+                # Idempotent: the map holds other surfaces only.
+                return yaml_path.read_text(encoding="utf-8")
+            del target[surface]
+            if not target:
+                del group_node["surface_styles"]
+            return self._dump(data, yaml)
+
+        if style is None:
+            raise InvalidManifestFieldError(
+                "style", "", "is required unless --unset is passed"
+            )
+        validate_style_name(style)
+        if style not in declared_styles:
+            raise InvalidManifestFieldError(
+                "style",
+                style,
+                f"is not a declared style of group '{group}'"
+                f" ({', '.join(declared_styles)})",
+            )
+        if target is None:
+            target = CommentedMap()
+            if "surface_styles" in group_node:
+                group_node["surface_styles"] = target
+            else:
+                self._insert_before_any(
+                    group_node, ("color_mappings", "variants"), "surface_styles", target
+                )
+        target[surface] = style
+        return self._dump(data, yaml)
+
+    @staticmethod
+    def _declared_styles(
+        group_node: dict[str, Any], group: str, yaml_path: Path
+    ) -> tuple[str, ...]:
+        styles = group_node.get("styles")
+        if styles is None:
+            raise InvalidManifestFieldError(
+                "styles",
+                "",
+                f"group '{group}' declares no styles axis; surface_styles needs a"
+                " style to select",
+            )
+        if not isinstance(styles, list):
+            raise InvalidYamlError(f"'styles' must be a list in {yaml_path}")
+        if not styles:
+            raise InvalidManifestFieldError(
+                "styles",
+                "",
+                f"group '{group}' declares an empty styles axis; surface_styles needs"
+                " a style to select",
+            )
+        return tuple(str(item) for item in styles)
+
+    @staticmethod
+    def _served_surfaces(group_node: dict[str, Any], yaml_path: Path) -> tuple[str, ...]:
+        serves = group_node.get("serves")
+        if serves is None:
+            surface = group_node.get("surface")
+            return (surface,) if isinstance(surface, str) else ()
+        if not isinstance(serves, list):
+            raise InvalidYamlError(f"'serves' must be a list in {yaml_path}")
+        return tuple(str(item) for item in serves)
+
     def add_variant_row(
         self,
         yaml_path: Path,
@@ -333,6 +440,16 @@ class RuamelMappingWriter:
             node.insert(list(node.keys()).index(before), key, value)
         else:
             node[key] = value
+
+    @staticmethod
+    def _insert_before_any(
+        node: dict[str, Any], before: tuple[str, ...], key: str, value: Any
+    ) -> None:
+        for candidate in before:
+            if candidate in node:
+                node.insert(list(node.keys()).index(candidate), key, value)
+                return
+        node[key] = value
 
     def diff(self, yaml_path: Path, new_text: str) -> str:
         old_text = yaml_path.read_text(encoding="utf-8")

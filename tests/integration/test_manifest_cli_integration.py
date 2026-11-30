@@ -304,3 +304,213 @@ class TestManifestCli:
         assert "wifi-full-bold" not in text
         assert "wifi-full-default" in text
         assert "Deleted variant 'wifi-full-bold'" in result.stdout
+
+
+class TestSetSurfaceStyleCli:
+    def test_help_lists_the_verb(self) -> None:
+        result = _invoke(["manifest", "--help"])
+        assert result.exit_code == 0
+        assert "set-surface-style" in result.stdout
+        assert "Select which declared style" in result.stdout
+
+    def test_set_writes_surface_style(self, cli_deps_integration, tmp_path: Path) -> None:
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest(), encoding="utf-8")
+        result = _invoke(
+            [
+                "manifest",
+                "set-surface-style",
+                str(icons),
+                "--group",
+                "network",
+                "--surface",
+                "wallpaper",
+                "--style",
+                "bold",
+            ]
+        )
+        assert result.exit_code == 0, result.stderr
+        text = icons.read_text(encoding="utf-8")
+        assert "  surface_styles:\n    wallpaper: bold\n" in text
+        assert "# icons manifest — hand-maintained" in text
+        assert "Set surface_styles['wallpaper'] = 'bold'" in result.stdout
+
+    def test_update_replaces_the_entry(self, cli_deps_integration, tmp_path: Path) -> None:
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest(), encoding="utf-8")
+        for style in ("bold", "default"):
+            result = _invoke(
+                [
+                    "manifest",
+                    "set-surface-style",
+                    str(icons),
+                    "--group",
+                    "network",
+                    "--surface",
+                    "wallpaper",
+                    "--style",
+                    style,
+                ]
+            )
+            assert result.exit_code == 0, result.stderr
+        assert "    wallpaper: default\n" in icons.read_text(encoding="utf-8")
+
+    def test_unset_removes_the_map(self, cli_deps_integration, tmp_path: Path) -> None:
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest(), encoding="utf-8")
+        set_result = _invoke(
+            [
+                "manifest",
+                "set-surface-style",
+                str(icons),
+                "--group",
+                "network",
+                "--surface",
+                "wallpaper",
+                "--style",
+                "bold",
+            ]
+        )
+        assert set_result.exit_code == 0, set_result.stderr
+        result = _invoke(
+            [
+                "manifest",
+                "set-surface-style",
+                str(icons),
+                "--group",
+                "network",
+                "--surface",
+                "wallpaper",
+                "--unset",
+            ]
+        )
+        assert result.exit_code == 0, result.stderr
+        text = icons.read_text(encoding="utf-8")
+        assert "surface_styles" not in text
+        assert "# icons manifest — hand-maintained" in text
+        assert "Removed surface_styles['wallpaper']" in result.stdout
+
+    def test_unknown_group_refused(self, cli_deps_integration, tmp_path: Path) -> None:
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest(), encoding="utf-8")
+        before = icons.read_bytes()
+        result = _invoke(
+            [
+                "manifest",
+                "set-surface-style",
+                str(icons),
+                "--group",
+                "nope",
+                "--surface",
+                "wallpaper",
+                "--style",
+                "default",
+            ]
+        )
+        assert result.exit_code == 1
+        assert "not found" in result.stderr
+        assert icons.read_bytes() == before
+
+    def test_unserved_surface_refused(self, cli_deps_integration, tmp_path: Path) -> None:
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest(), encoding="utf-8")
+        before = icons.read_bytes()
+        result = _invoke(
+            [
+                "manifest",
+                "set-surface-style",
+                str(icons),
+                "--group",
+                "network",
+                "--surface",
+                "dark-glass",
+                "--style",
+                "default",
+            ]
+        )
+        assert result.exit_code == 1
+        assert "not a served surface" in result.stderr
+        assert icons.read_bytes() == before
+
+    def test_undeclared_style_refused(self, cli_deps_integration, tmp_path: Path) -> None:
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest(), encoding="utf-8")
+        before = icons.read_bytes()
+        result = _invoke(
+            [
+                "manifest",
+                "set-surface-style",
+                str(icons),
+                "--group",
+                "network",
+                "--surface",
+                "wallpaper",
+                "--style",
+                "rounded",
+            ]
+        )
+        assert result.exit_code == 1
+        assert "not a declared style" in result.stderr
+        assert icons.read_bytes() == before
+
+    def test_group_without_styles_refused(self, cli_deps_integration, tmp_path: Path) -> None:
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest(), encoding="utf-8")
+        before = icons.read_bytes()
+        result = _invoke(
+            [
+                "manifest",
+                "set-surface-style",
+                str(icons),
+                "--group",
+                "ui",
+                "--surface",
+                "dark-glass",
+                "--style",
+                "default",
+            ]
+        )
+        assert result.exit_code == 1
+        assert "declares no styles axis" in result.stderr
+        assert icons.read_bytes() == before
+
+    def test_missing_style_refused(self, cli_deps_integration, tmp_path: Path) -> None:
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest(), encoding="utf-8")
+        before = icons.read_bytes()
+        result = _invoke(
+            [
+                "manifest",
+                "set-surface-style",
+                str(icons),
+                "--group",
+                "network",
+                "--surface",
+                "wallpaper",
+            ]
+        )
+        assert result.exit_code == 1
+        assert "is required unless --unset" in result.stderr
+        assert icons.read_bytes() == before
+
+    def test_style_with_unset_refused(self, cli_deps_integration, tmp_path: Path) -> None:
+        icons = tmp_path / "icons.yaml"
+        icons.write_text(_manifest(), encoding="utf-8")
+        before = icons.read_bytes()
+        result = _invoke(
+            [
+                "manifest",
+                "set-surface-style",
+                str(icons),
+                "--group",
+                "network",
+                "--surface",
+                "wallpaper",
+                "--style",
+                "bold",
+                "--unset",
+            ]
+        )
+        assert result.exit_code == 1
+        assert "cannot be combined with --unset" in result.stderr
+        assert icons.read_bytes() == before

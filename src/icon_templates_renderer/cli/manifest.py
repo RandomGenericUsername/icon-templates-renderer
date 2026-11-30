@@ -15,7 +15,10 @@ from icon_templates_renderer.domain.manifest import SURFACE_CLASSES
 from icon_templates_renderer.factory import CliDependencies
 
 manifest_app = typer.Typer(
-    help="Create and delete schema_major 2 icons.yaml rows (styles, categories, variants)."
+    help=(
+        "Create, select and delete schema_major 2 icons.yaml rows"
+        " (styles, categories, variants, surface styles)."
+    )
 )
 
 GROUP_OPT: str = typer.Option(..., "--group", help="Icon group / category name")  # noqa: B008
@@ -30,6 +33,21 @@ SERVES_OPT: list[str] | None = typer.Option(  # noqa: B008
     help="Surface the group serves (repeatable; defaults to --surface)",
 )
 STYLE_OPT: str = typer.Option(..., "--style", help="Style on the group's styles axis")  # noqa: B008
+TARGET_SURFACE_OPT: str = typer.Option(  # noqa: B008
+    ...,
+    "--surface",
+    help=f"Surface whose style is selected: {', '.join(SURFACE_CLASSES)}",
+)
+SELECTED_STYLE_OPT: str | None = typer.Option(  # noqa: B008
+    None,
+    "--style",
+    help="Declared style the surface renders (required unless --unset)",
+)
+UNSET_OPT: bool = typer.Option(  # noqa: B008
+    False,
+    "--unset",
+    help="Remove the surface's selection (falls back to the first declared style)",
+)
 VARIANT_OPT: str = typer.Option(..., "--variant", help="Variant row name")  # noqa: B008
 TEMPLATE_OPT: str = typer.Option(  # noqa: B008
     ...,
@@ -145,6 +163,46 @@ def add_style_command(
         _apply(
             path, new_text, f"Added style '{style}' to group '{group}' in {manifest_file}.", deps
         )
+    except IconRendererError as exc:
+        deps.output_adapter.error(exc)
+        raise typer.Exit(code=1) from None
+
+
+@manifest_app.command("set-surface-style")
+def set_surface_style_command(
+    ctx: typer.Context,
+    manifest_file: Path = typer.Argument(..., help="Path to the icons YAML file"),  # noqa: B008
+    group: str = GROUP_OPT,
+    surface: str = TARGET_SURFACE_OPT,
+    style: str | None = SELECTED_STYLE_OPT,
+    unset: bool = UNSET_OPT,
+) -> None:
+    """Select which declared style a served surface renders (or clear it)."""
+    deps: CliDependencies = ctx.obj["deps"]
+    try:
+        if unset and style is not None:
+            raise InvalidManifestFieldError(
+                "--style", style, "cannot be combined with --unset"
+            )
+        if not unset and style is None:
+            raise InvalidManifestFieldError(
+                "--style", "", "is required unless --unset is passed"
+            )
+        path = Path(manifest_file).resolve()
+        new_text = RuamelMappingWriter().set_surface_style(
+            path, group, surface, style, unset=unset
+        )
+        if unset:
+            message = (
+                f"Removed surface_styles[{surface!r}] from group '{group}' in"
+                f" {manifest_file}."
+            )
+        else:
+            message = (
+                f"Set surface_styles[{surface!r}] = {style!r} for group '{group}' in"
+                f" {manifest_file}."
+            )
+        _apply(path, new_text, message, deps)
     except IconRendererError as exc:
         deps.output_adapter.error(exc)
         raise typer.Exit(code=1) from None
