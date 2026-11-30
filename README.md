@@ -21,7 +21,7 @@ itr --version
 ```
 
 - `--version` prints `<package version> contract <contracts version>`, e.g.
-  `0.4.0 contract 0.2.0`. The contract token comes from `cli_invocation_contract.CONTRACT_VERSION`,
+  `0.5.0 contract 0.2.0`. The contract token comes from `cli_invocation_contract.CONTRACT_VERSION`,
   not from `cli-output`.
 - Global flags: `--output-format {plain,rich,json}`, `-v/-vv/-vvv`, `-q`.
 - Exit codes: `0` success, `1` a domain/config error with the message on stderr.
@@ -103,22 +103,22 @@ As a consumer, pin an immutable tag — never a path and never a branch:
 
 ```toml
 # pyproject.toml
-dependencies = ["icon-templates-renderer>=0.4.0"]
+dependencies = ["icon-templates-renderer>=0.5.0"]
 
 [tool.uv.sources]
-icon-templates-renderer = { git = "https://github.com/RandomGenericUsername/icon-templates-renderer", tag = "v0.4.0" }
+icon-templates-renderer = { git = "https://github.com/RandomGenericUsername/icon-templates-renderer", tag = "v0.5.0" }
 ```
 
 ```bash
-uv tool install "git+https://github.com/RandomGenericUsername/icon-templates-renderer@v0.4.0"
-itr --version    # 0.4.0 contract 0.2.0
+uv tool install "git+https://github.com/RandomGenericUsername/icon-templates-renderer@v0.5.0"
+itr --version    # 0.5.0 contract 0.2.0
 ```
 
 A published tag is never moved or deleted; a fix ships as a new tag.
 
 ## What `dotfiles-v3` pins
 
-`dotfiles-v3` addresses this repo as `{name: itr, repo: <this repo>, tag: v0.4.0}` in
+`dotfiles-v3` addresses this repo as `{name: itr, repo: <this repo>, tag: v0.5.0}` in
 `provisioning/cli-tools.yaml`; the `cli_tools` role shallow-clones that tag and installs the tool
 from the checkout. Provisioning owns the pin, clone and install invocation; it never edits this
 repo (spine AD-10).

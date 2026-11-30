@@ -6,6 +6,24 @@ Notable changes to the `icon-templates-renderer` repo. Format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29
+
+Surface style selection for the schema_major 2 icons contract (REQ-004, the
+`ags-icme` Icon Workbench follow-up). Existing verbs are unchanged.
+
+### Added
+
+- `itr manifest set-surface-style ICONS --group G --surface S --style X` writes
+  `surface_styles[S] = X` as a comment-preserving Ruamel edit. The group must
+  declare `styles`, `S` must be a served surface, and `X` must be a declared
+  style; under the corrected v1.1.1 contract any declared style is selectable on
+  any served surface. `bar_mappings.states` is never touched.
+- `--unset` removes the entry so the surface falls back to `styles[0]`, and
+  removes the `surface_styles` mapping when its last entry goes.
+- Refusals (unknown group, group without `styles`, unserved surface, undeclared
+  style, `--style` with `--unset`, missing `--style`) leave the file
+  byte-identical and print the reason.
+
 ## [0.4.0] - 2026-11-29
 
 Manifest row verbs for the schema_major 2 icons contract (REQ-003, the
