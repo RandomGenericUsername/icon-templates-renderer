@@ -23,9 +23,15 @@ _ROOT_RE = re.compile(r"<svg\b[^>]*>")
 PLACEHOLDER_VALUE_RE = re.compile(r"\{\{(\w+)\}\}")
 PLACEHOLDER_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
+PAINT_ATTRS: tuple[str, ...] = ("fill", "stroke")
+OPACITY_ATTRS: tuple[str, ...] = ("opacity", "fill-opacity", "stroke-opacity")
+TEMPLATE_ATTRS: tuple[str, ...] = PAINT_ATTRS + OPACITY_ATTRS
+
 
 def attr_value(element: str, name: str) -> str | None:
-    m = re.search(rf"\b{name}\s*=\s*\"([^\"]*)\"", element)
+    # The boundary must not treat ``opacity`` as present inside ``fill-opacity``
+    # (a leading ``-`` is not a word boundary in regex terms).
+    m = re.search(rf"(?<![\w-]){re.escape(name)}\s*=\s*\"([^\"]*)\"", element)
     return m.group(1) if m else None
 
 
@@ -160,10 +166,10 @@ class TemplateAnalysisService:
 
     @staticmethod
     def classify(shapes: tuple[TemplateShape, ...]) -> TemplateMode:
-        """Templated when any shape carries a placeholder, else bare."""
+        """Templated when any shape carries a paint or opacity placeholder, else bare."""
         return (
             TemplateMode.TEMPLATED
-            if any(shape.placeholder for shape in shapes)
+            if any(shape.placeholder or shape.opacity_placeholder for shape in shapes)
             else TemplateMode.BARE
         )
 
@@ -199,6 +205,31 @@ class TemplateAnalysisService:
                     placeholder = pm.group(1)
                 else:
                     literal = value
+
+            opacity_candidates = [
+                (name, value)
+                for name in OPACITY_ATTRS
+                if (value := attr_value(element, name)) is not None
+            ]
+            # Report a placeholder over a literal so an authored token cannot be
+            # hidden by an unrelated opacity value on the same shape.
+            opacity_attr, opacity_value = next(
+                (
+                    (name, value)
+                    for name, value in opacity_candidates
+                    if PLACEHOLDER_VALUE_RE.search(value) is not None
+                ),
+                opacity_candidates[0] if opacity_candidates else (None, None),
+            )
+            opacity_placeholder: str | None = None
+            opacity_literal: str | None = None
+            if opacity_value is not None:
+                om = PLACEHOLDER_VALUE_RE.search(opacity_value)
+                if om is not None:
+                    opacity_placeholder = om.group(1)
+                else:
+                    opacity_literal = opacity_value
+
             shapes.append(
                 (
                     TemplateShape(
@@ -207,6 +238,9 @@ class TemplateAnalysisService:
                         paint_attr=paint_attr,
                         placeholder=placeholder,
                         literal=literal,
+                        opacity_attr=opacity_attr,
+                        opacity_placeholder=opacity_placeholder,
+                        opacity_literal=opacity_literal,
                     ),
                     element,
                 )

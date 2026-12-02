@@ -15,6 +15,7 @@ from icon_templates_renderer.domain.models import (
     RenderResult,
     TemplateAnalysis,
     TemplateScanEntry,
+    TemplateShape,
     ValidateResult,
 )
 
@@ -230,9 +231,7 @@ def project_template_scan(result: list[TemplateScanEntry]) -> CustomView:
     return CustomView(
         plain="\n".join(lines),
         object={
-            "templates": [
-                {"path": str(entry.path), "mode": str(entry.mode)} for entry in result
-            ]
+            "templates": [{"path": str(entry.path), "mode": str(entry.mode)} for entry in result]
         },
         rich=rich,
     )
@@ -249,36 +248,43 @@ def _template_analysis_object(result: TemplateAnalysis) -> dict[str, Any]:
                 "paint_attr": shape.paint_attr,
                 "placeholder": shape.placeholder,
                 "literal": shape.literal,
+                "opacity_attr": shape.opacity_attr,
+                "opacity_placeholder": shape.opacity_placeholder,
+                "opacity_literal": shape.opacity_literal,
             }
             for shape in result.shapes
         ],
     }
 
 
+def _shape_value(placeholder: str | None, literal: str | None) -> str:
+    if placeholder is not None:
+        return f"{{{{{placeholder}}}}}"
+    if literal is not None:
+        return literal
+    return "(none)"
+
+
+def _template_shape_line(shape: TemplateShape) -> str:
+    value = _shape_value(shape.placeholder, shape.literal)
+    line = f"  {shape.shape_id}  {shape.tag}  {shape.paint_attr}={value}"
+    if shape.opacity_attr is not None:
+        opacity_value = _shape_value(shape.opacity_placeholder, shape.opacity_literal)
+        line += f"  {shape.opacity_attr}={opacity_value}"
+    return line
+
+
 def project_template_analysis(result: TemplateAnalysis) -> CustomView:
     lines = [f"Template: {result.path}", f"Mode: {result.mode}"]
     lines.append("Shapes:")
-    for shape in result.shapes:
-        if shape.placeholder is not None:
-            value = f"{{{{{shape.placeholder}}}}}"
-        elif shape.literal is not None:
-            value = shape.literal
-        else:
-            value = "(none)"
-        lines.append(f"  {shape.shape_id}  {shape.tag}  {shape.paint_attr}={value}")
+    lines.extend(_template_shape_line(shape) for shape in result.shapes)
 
     def rich(console: Console) -> None:
         console.print()
         console.print(Text(f"Template: {result.path}", style="bold"))
         console.print(f"Mode: {result.mode}")
         for shape in result.shapes:
-            if shape.placeholder is not None:
-                value = f"{{{{{shape.placeholder}}}}}"
-            elif shape.literal is not None:
-                value = shape.literal
-            else:
-                value = "(none)"
-            console.print(f"  {shape.shape_id}  {shape.tag}  {shape.paint_attr}={value}")
+            console.print(_template_shape_line(shape))
         console.print()
 
     return CustomView(

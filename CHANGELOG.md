@@ -6,6 +6,25 @@ Notable changes to the `icon-templates-renderer` repo. Format follows
 
 ## [Unreleased]
 
+### Added
+
+- `itr template set-placeholder` can write an `{{OPACITY_*}}` token to
+  `fill-opacity`, `stroke-opacity` or `opacity` on a chosen shape (REQ-005).
+  `--attr` selects the attribute; the opacity default is `fill-opacity`, and a
+  missing attribute is added to the opening tag. `--value 0..1` writes the same
+  validated numeric literal the renderer accepts. An OPACITY token on a paint
+  attribute (or a COLOR token/numeric value on an opacity attribute) is refused
+  without a write.
+- `template analyze` reports `opacity_attr` / `opacity_placeholder` /
+  `opacity_literal` per shape, and classifies an opacity-only template as
+  `templated`.
+
+### Changed
+
+- `set-placeholder` no longer writes an `OPACITY_*` name into `fill`/`stroke`
+  (that produced invalid art). The COLOR path and the existing mapping verbs
+  are unchanged.
+
 ## [0.5.0] - 2026-11-29
 
 Surface style selection for the schema_major 2 icons contract (REQ-004, the

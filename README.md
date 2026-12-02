@@ -17,11 +17,13 @@ itr validate ICONS_YAML [--icon NAME] [--config FILE]
 itr mapping show|set|set-default|register ...
 itr manifest add-group|add-style|set-surface-style|add-variant|delete-variant ...
 itr template analyze|scan|set-placeholder ...
+itr template set-placeholder SVG --shape N (--name TOKEN | --value 0..1) \
+                                  [--attr fill|stroke|fill-opacity|stroke-opacity|opacity]
 itr --version
 ```
 
 - `--version` prints `<package version> contract <contracts version>`, e.g.
-  `0.5.0 contract 0.2.0`. The contract token comes from `cli_invocation_contract.CONTRACT_VERSION`,
+  `0.6.0 contract 0.2.0`. The contract token comes from `cli_invocation_contract.CONTRACT_VERSION`,
   not from `cli-output`.
 - Global flags: `--output-format {plain,rich,json}`, `-v/-vv/-vvv`, `-q`.
 - Exit codes: `0` success, `1` a domain/config error with the message on stderr.
@@ -71,8 +73,31 @@ itr manifest delete-variant ICONS --group NAME --variant NAME
   (not a `colorN` carrier or a producer alias), `OPACITY_*` a numeric literal in `0..1`. Add
   `--vocabulary vocabulary.json` to require COLOR roles to be declared there.
 
-Existing verbs (`mapping set`, `set-default`, `register`, `template set-placeholder`) are
-unchanged.
+The existing `mapping set` / `set-default` / `register` verbs are unchanged.
+
+## Template authoring
+
+`itr template set-placeholder` rewrites one shape's paint or opacity attribute. The shape id
+is 1-based document order, the same numbering `template analyze` reports.
+
+```console
+itr template set-placeholder SVG --shape N --name COLOR_FOREGROUND
+itr template set-placeholder SVG --shape N --name COLOR_FOREGROUND --attr stroke
+itr template set-placeholder SVG --shape N --name OPACITY_DIM --attr fill-opacity
+itr template set-placeholder SVG --shape N --value 0.5 --attr fill-opacity
+```
+
+- `COLOR_*` and other non-opacity names keep the old target: the shape's inferred `fill` or
+  `stroke`, or an explicit `--attr fill|stroke`. That paint attribute must already exist.
+- `OPACITY_*` names and `--value` target one of `fill-opacity`, `stroke-opacity`, `opacity`;
+  the default is `fill-opacity`. A missing opacity attribute is added to the shape's opening
+  tag, an existing one is replaced.
+- A token/value family that does not match the chosen attribute is refused without a write
+  (for example `OPACITY_*` on `fill`, or `COLOR_*` on `fill-opacity`).
+- `--value` accepts the same `0..1` numeric literal as rendering; `--name` and `--value` are
+  mutually exclusive and one is required. Repeating an edit is a no-op byte-for-byte.
+- `template analyze` reports the shape's `opacity_attr` / `opacity_placeholder` /
+  `opacity_literal` (JSON) alongside its paint fields.
 
 ## Settings and path resolution
 

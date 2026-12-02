@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -130,7 +131,7 @@ class TestSetPlaceholderIntegration:
         assert result.exit_code == 1
         assert path.read_bytes() == before
 
-    def test_opacity_family_name_accepted(self, cli_deps, tmp_path: Path) -> None:
+    def test_opacity_family_name_defaults_to_fill_opacity(self, cli_deps, tmp_path: Path) -> None:
         path = tmp_path / "bare.svg"
         path.write_text(BARE_HEX, encoding="utf-8")
         result = CliRunner().invoke(
@@ -146,7 +147,129 @@ class TestSetPlaceholderIntegration:
             ],
         )
         assert result.exit_code == 0, result.stderr
-        assert 'fill="{{OPACITY_BAR_1}}"' in path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8")
+        assert 'fill="#c2c2c5"' in text
+        assert 'fill-opacity="{{OPACITY_BAR_1}}"' in text
+        assert 'fill="{{OPACITY_BAR_1}}"' not in text
+        ET.fromstring(text)
+        payload = _analyze_json(path)
+        assert payload["mode"] == "templated"
+        assert payload["shapes"][0]["opacity_attr"] == "fill-opacity"
+        assert payload["shapes"][0]["opacity_placeholder"] == "OPACITY_BAR_1"
+
+    def test_opacity_on_stroke_and_opacity(self, cli_deps, tmp_path: Path) -> None:
+        path = tmp_path / "power-menu.svg"
+        path.write_text(POWER_MENU_BODY, encoding="utf-8")
+        for attr in ("stroke-opacity", "opacity"):
+            result = CliRunner().invoke(
+                app,
+                [
+                    "template",
+                    "set-placeholder",
+                    str(path),
+                    "--shape",
+                    "1",
+                    "--name",
+                    "OPACITY_DIM",
+                    "--attr",
+                    attr,
+                ],
+            )
+            assert result.exit_code == 0, result.stderr
+            text = path.read_text(encoding="utf-8")
+            assert f'{attr}="{{{{OPACITY_DIM}}}}"' in text
+            ET.fromstring(text)
+        payload = _analyze_json(path)
+        # ``opacity`` wins the one-attribute report when both are present.
+        assert payload["shapes"][0]["opacity_attr"] == "opacity"
+
+    def test_numeric_value_on_fill_opacity(self, cli_deps, tmp_path: Path) -> None:
+        path = tmp_path / "bare.svg"
+        path.write_text(BARE_HEX, encoding="utf-8")
+        result = CliRunner().invoke(
+            app,
+            [
+                "template",
+                "set-placeholder",
+                str(path),
+                "--shape",
+                "1",
+                "--value",
+                "0.50",
+            ],
+        )
+        assert result.exit_code == 0, result.stderr
+        text = path.read_text(encoding="utf-8")
+        assert 'fill-opacity="0.50"' in text
+        ET.fromstring(text)
+        payload = _analyze_json(path)
+        assert payload["shapes"][0]["opacity_literal"] == "0.50"
+
+    def test_opacity_token_refused_on_paint_attribute(self, cli_deps, tmp_path: Path) -> None:
+        path = tmp_path / "bare.svg"
+        path.write_text(BARE_HEX, encoding="utf-8")
+        before = path.read_bytes()
+        result = CliRunner().invoke(
+            app,
+            [
+                "template",
+                "set-placeholder",
+                str(path),
+                "--shape",
+                "1",
+                "--name",
+                "OPACITY_DIM",
+                "--attr",
+                "fill",
+            ],
+        )
+        assert result.exit_code == 1
+        assert "cannot carry an OPACITY placeholder" in result.stderr
+        assert path.read_bytes() == before
+
+    def test_color_token_refused_on_opacity_attribute(self, cli_deps, tmp_path: Path) -> None:
+        path = tmp_path / "bare.svg"
+        path.write_text(BARE_HEX, encoding="utf-8")
+        before = path.read_bytes()
+        result = CliRunner().invoke(
+            app,
+            [
+                "template",
+                "set-placeholder",
+                str(path),
+                "--shape",
+                "1",
+                "--name",
+                "COLOR_FOREGROUND",
+                "--attr",
+                "fill-opacity",
+            ],
+        )
+        assert result.exit_code == 1
+        assert "cannot carry a non-opacity placeholder" in result.stderr
+        assert path.read_bytes() == before
+
+    def test_opacity_edit_is_idempotent(self, cli_deps, tmp_path: Path) -> None:
+        path = tmp_path / "bare.svg"
+        path.write_text(BARE_HEX, encoding="utf-8")
+        command = [
+            "template",
+            "set-placeholder",
+            str(path),
+            "--shape",
+            "1",
+            "--name",
+            "OPACITY_DIM",
+            "--attr",
+            "fill-opacity",
+        ]
+        first = CliRunner().invoke(app, command)
+        assert first.exit_code == 0, first.stderr
+        after_first = path.read_bytes()
+        second = CliRunner().invoke(app, command)
+        assert second.exit_code == 0, second.stderr
+        assert path.read_bytes() == after_first
+        ET.fromstring(path.read_text(encoding="utf-8"))
 
     def test_unknown_shape_rejected_without_write(self, cli_deps, tmp_path: Path) -> None:
         path = tmp_path / "bare.svg"
@@ -228,13 +351,9 @@ class TestScanIntegration:
         entries = payload["templates"]
         assert len(entries) > 0
         by_path = {entry["path"]: entry["mode"] for entry in entries}
-        power_menu = next(
-            path for path in by_path if "power-menu/default" in path
-        )
+        power_menu = next(path for path in by_path if "power-menu/default" in path)
         assert by_path[power_menu] == "templated"
 
     def test_scan_missing_root_fails(self) -> None:
-        result = CliRunner().invoke(
-            app, ["template", "scan", "/nonexistent/root", "--json"]
-        )
+        result = CliRunner().invoke(app, ["template", "scan", "/nonexistent/root", "--json"])
         assert result.exit_code == 1

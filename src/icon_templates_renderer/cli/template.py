@@ -4,9 +4,10 @@ from pathlib import Path
 
 import typer
 
-from icon_templates_renderer.domain.enums import OutputFormat, Verbosity
+from icon_templates_renderer.domain.enums import OutputFormat, TokenFamily, Verbosity
 from icon_templates_renderer.domain.exceptions import IconRendererError
 from icon_templates_renderer.domain.models import TemplateSetPlaceholderRequest
+from icon_templates_renderer.domain.tokens import token_family
 from icon_templates_renderer.factory import CliDependencies, create_output_adapter
 
 template_app = typer.Typer(help="Analyze and rewrite template paint attributes (placeholders).")
@@ -63,16 +64,42 @@ def set_placeholder_command(
     ctx: typer.Context,
     template_file: Path = typer.Argument(..., help="Path to the template SVG file"),  # noqa: B008
     shape: int = typer.Option(..., "--shape", help="Shape id (1-based document order)"),  # noqa: B008
-    name: str = typer.Option(..., "--name", help="Placeholder name (e.g. COLOR_ACCENT)"),  # noqa: B008
+    name: str | None = typer.Option(  # noqa: B008
+        None,
+        "--name",
+        help="Placeholder name (e.g. COLOR_ACCENT, OPACITY_DIM)",
+    ),
+    attr: str | None = typer.Option(  # noqa: B008
+        None,
+        "--attr",
+        help=(
+            "SVG attribute to write: fill, stroke, fill-opacity, stroke-opacity or opacity"
+            " (default: inferred paint attribute for COLOR, fill-opacity for OPACITY)"
+        ),
+    ),
+    value: str | None = typer.Option(  # noqa: B008
+        None,
+        "--value",
+        help="Numeric opacity literal (0..1) instead of a placeholder name",
+    ),
 ) -> None:
-    """Rewrite one shape's paint attribute to ``{{NAME}}``."""
+    """Rewrite one shape's paint or opacity attribute to a placeholder or literal."""
     deps: CliDependencies = ctx.obj["deps"]
     try:
         path = Path(template_file).resolve()
-        request = TemplateSetPlaceholderRequest(path=path, shape_id=shape, name=name)
+        request = TemplateSetPlaceholderRequest(
+            path=path, shape_id=shape, name=name, attr=attr, value=value
+        )
         result = deps.template_writer.set_placeholder(request)
         if ctx.obj.get("output_format", OutputFormat.PLAIN) is not OutputFormat.JSON:
-            deps.output_adapter.message(f"Set shape {shape} paint = {{{{{name}}}}}.")
+            target = attr
+            if target is None:
+                opacity = value is not None or (
+                    name is not None and token_family(name) is TokenFamily.OPACITY
+                )
+                target = "fill-opacity" if opacity else "paint"
+            written = f"{{{{{name}}}}}" if name is not None else (value or "")
+            deps.output_adapter.message(f"Set shape {shape} {target} = {written}.")
         deps.output_adapter.template_analysis_result(result)
     except IconRendererError as exc:
         deps.output_adapter.error(exc)

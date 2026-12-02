@@ -56,19 +56,26 @@ validator rejects:
 itr mapping set icons.yaml --icon volume --placeholder OPACITY_BAR_1 --token 0.5   # writes
 itr mapping set icons.yaml --icon volume --placeholder OPACITY_BAR_1 --token 1.5   # exit 1, no write
 itr mapping set icons.yaml --icon volume --placeholder COLOR_ACCENT  --token 0.5   # exit 1, no write
+
+itr template set-placeholder arc.svg --shape 1 --name OPACITY_DIM --attr fill-opacity
+itr template set-placeholder arc.svg --shape 1 --value 0.5 --attr stroke-opacity
 ```
 
 `--unsafe` bypasses the guard, exactly as it bypasses the existing
 unknown-token rule. That is the escape hatch, not the default path.
 
-The two name-only writers are audited, not extended:
+The name-only writers keep their rules; `set-placeholder` also validates the
+attribute family:
 
 - `itr mapping register` writes `name` / `template` / `output`; it has no
   mapping value to validate.
-- `itr template set-placeholder` writes a placeholder **name** into an existing
-  `fill`/`stroke`; it has no value to validate. Both family names are accepted
-  by the existing `[A-Z][A-Z0-9_]*` grammar. Adding `fill-opacity` /
-  `stroke-opacity` authoring is a separate template-editing capability.
+- `itr template set-placeholder` writes a placeholder **name** (or a numeric
+  `--value`) into a shape attribute. `COLOR_*` / non-opacity names target
+  `fill`/`stroke` (the inferred paint attribute, or `--attr`); `OPACITY_*` and
+  `--value` target `fill-opacity`/`stroke-opacity`/`opacity` (default
+  `fill-opacity`). A family/attribute mismatch is refused without a write, and
+  a missing opacity attribute is added. See the README's “Template authoring”
+  section.
 
 `itr mapping show` does not report a valid `OPACITY_*` literal as a missing
 palette token; an invalid value is still reported there.

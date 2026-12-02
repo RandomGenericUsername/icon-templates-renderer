@@ -220,6 +220,9 @@ class TemplateShape:
     paint_attr: str
     placeholder: str | None
     literal: str | None
+    opacity_attr: str | None = None
+    opacity_placeholder: str | None = None
+    opacity_literal: str | None = None
 
 
 @dataclass(frozen=True)
@@ -239,7 +242,9 @@ class TemplateScanEntry:
 class TemplateSetPlaceholderRequest:
     path: Path
     shape_id: int
-    name: str
+    name: str | None = None
+    attr: str | None = None
+    value: str | None = None
 
 
 @dataclass(frozen=True)

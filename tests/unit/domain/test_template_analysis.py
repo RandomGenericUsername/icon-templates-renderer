@@ -89,6 +89,44 @@ class TestTemplateAnalysisService:
         shapes = TemplateAnalysisService().analyze(body)
         assert shapes == (TemplateShape(1, "path", "stroke", None, "#c2c2c5"),)
 
+    def test_opacity_placeholder_is_reported_and_templated(self) -> None:
+        body = (
+            '<svg width="24" height="24">'
+            '<path fill="#c2c2c5" fill-opacity="{{OPACITY_DIM}}" d="M0 0L1 1"/>'
+            "</svg>"
+        )
+        shapes = TemplateAnalysisService().analyze(body)
+        assert shapes[0].paint_attr == "fill"
+        assert shapes[0].placeholder is None
+        assert shapes[0].opacity_attr == "fill-opacity"
+        assert shapes[0].opacity_placeholder == "OPACITY_DIM"
+        assert shapes[0].opacity_literal is None
+        assert TemplateAnalysisService.classify(shapes) is TemplateMode.TEMPLATED
+
+    def test_opacity_literal_is_reported(self) -> None:
+        body = '<svg><path fill="#c2c2c5" stroke-opacity="0.25" d="M0 0L1 1"/></svg>'
+        shape = TemplateAnalysisService().analyze(body)[0]
+        assert shape.opacity_attr == "stroke-opacity"
+        assert shape.opacity_placeholder is None
+        assert shape.opacity_literal == "0.25"
+        assert TemplateAnalysisService.classify((shape,)) is TemplateMode.BARE
+
+    def test_opacity_does_not_shadow_paint_extraction(self) -> None:
+        # ``opacity`` must not be read as the ``fill-opacity`` attribute.
+        body = '<svg><path fill="#111111" opacity="0.5" fill-opacity="0.75"/></svg>'
+        shape = TemplateAnalysisService().analyze(body)[0]
+        assert shape.paint_attr == "fill"
+        assert shape.literal == "#111111"
+        assert shape.opacity_attr == "opacity"
+        assert shape.opacity_literal == "0.5"
+
+    def test_opacity_placeholder_wins_over_a_literal(self) -> None:
+        body = '<svg><path fill="#111111" opacity="0.5" fill-opacity="{{OPACITY_DIM}}"/></svg>'
+        shape = TemplateAnalysisService().analyze(body)[0]
+        assert shape.opacity_attr == "fill-opacity"
+        assert shape.opacity_placeholder == "OPACITY_DIM"
+        assert shape.opacity_literal is None
+
 
 class TestValidatePlaceholderName:
     def test_valid_names(self) -> None:

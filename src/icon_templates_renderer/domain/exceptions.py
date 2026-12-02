@@ -174,6 +174,44 @@ class TemplatePaintAttributeError(TemplateWriteError):
         super().__init__(f"Shape {shape_id} in {path} has no '{paint_attr}' attribute to rewrite")
 
 
+class UnknownTemplateAttributeError(TemplateWriteError):
+    """The requested SVG attribute is not one the template writer supports."""
+
+    def __init__(self, attribute: str, allowed: tuple[str, ...]) -> None:
+        self.attribute = attribute
+        self.allowed = allowed
+        super().__init__(
+            f"Unknown template attribute '{attribute}'. Use one of: {', '.join(allowed)}."
+        )
+
+
+class TemplateAttributeFamilyError(TemplateWriteError):
+    """A placeholder/value family does not match the target attribute space."""
+
+    def __init__(self, attribute: str, family: str, allowed: tuple[str, ...]) -> None:
+        self.attribute = attribute
+        self.family = family
+        self.allowed = allowed
+        super().__init__(
+            f"Attribute '{attribute}' cannot carry {family}; use one of: {', '.join(allowed)}."
+        )
+
+
+class InvalidTemplateOpacityValueError(TemplateWriteError):
+    """A literal written to an opacity attribute is not a numeric value in [0, 1]."""
+
+    def __init__(self, value: str) -> None:
+        self.value = value
+        super().__init__(f"Opacity value '{value}' must be a numeric literal in [0, 1]")
+
+
+class TemplatePlaceholderRequestError(TemplateWriteError):
+    """The request must carry exactly one of a placeholder name or a literal value."""
+
+    def __init__(self) -> None:
+        super().__init__("Pass exactly one of a placeholder name or a numeric opacity value")
+
+
 __all__ = [
     "ColorSchemeKeyNotFoundError",
     "ColorSchemeNotFoundError",
@@ -184,12 +222,16 @@ __all__ = [
     "InvalidManifestFieldError",
     "InvalidOpacityValueError",
     "InvalidPlaceholderNameError",
+    "InvalidTemplateOpacityValueError",
     "InvalidYamlError",
     "MappedVariantDeleteError",
     "MissingMappingError",
+    "TemplateAttributeFamilyError",
     "TemplateNotFoundError",
     "TemplatePaintAttributeError",
+    "TemplatePlaceholderRequestError",
     "TemplateWriteError",
+    "UnknownTemplateAttributeError",
     "UnknownTemplateShapeError",
     "UnknownPlaceholderError",
     "UnknownTokenError",
