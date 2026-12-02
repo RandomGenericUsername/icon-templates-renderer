@@ -4,7 +4,7 @@ Notable changes to the `icon-templates-renderer` repo. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the git tags
 (`vMAJOR.MINOR.PATCH`, annotated, never moved).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-02
 
 ### Added
 
