@@ -12,6 +12,7 @@ from icon_templates_renderer.domain.models import (
     MappingSetDefaultResult,
     MappingSetResult,
     MappingShowResult,
+    MappingUnsetResult,
     RenderResult,
     TemplateAnalysis,
     TemplateScanEntry,
@@ -176,6 +177,37 @@ def project_mapping_set_result(result: MappingSetResult) -> CustomView:
         rich_text = result.diff_text
     else:
         confirmation = f"Set {_set_target_label(result)} = {result.token}."
+        if result.dry_run:
+            confirmation += " (dry run — no changes written)"
+        plain = confirmation
+        rich_text = confirmation
+
+    def rich(console: Console) -> None:
+        console.print()
+        console.print(rich_text)
+        console.print()
+
+    return CustomView(plain=plain, object=obj, rich=rich)
+
+
+def project_mapping_unset_result(result: MappingUnsetResult) -> CustomView:
+    obj = {
+        "group": result.group,
+        "variant": result.variant,
+        "placeholder": result.placeholder,
+        "dry_run": result.dry_run,
+        "diff": result.diff_text,
+    }
+    if result.diff_text:
+        plain = result.diff_text.rstrip("\n")
+        rich_text = result.diff_text
+    else:
+        target = (
+            f"{result.group}.variants[{result.variant}].color_mappings.{result.placeholder}"
+            if result.variant is not None
+            else f"{result.group}.color_mappings.{result.placeholder}"
+        )
+        confirmation = f"Unset {target}."
         if result.dry_run:
             confirmation += " (dry run — no changes written)"
         plain = confirmation

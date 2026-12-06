@@ -14,6 +14,7 @@ from icon_templates_renderer.domain.models import (
     MappingSetDefaultResult,
     MappingSetResult,
     MappingShowResult,
+    MappingUnsetResult,
     RenderResult,
     TemplateAnalysis,
     TemplateScanEntry,
@@ -56,6 +57,11 @@ class OutputAdapterBase:
         if self._verbosity is Verbosity.QUIET:
             return
         self._renderer.custom(projectors.project_mapping_set_result(result))
+
+    def mapping_unset_result(self, result: MappingUnsetResult) -> None:
+        if self._verbosity is Verbosity.QUIET:
+            return
+        self._renderer.custom(projectors.project_mapping_unset_result(result))
 
     def mapping_set_default_result(self, result: MappingSetDefaultResult) -> None:
         if self._verbosity is Verbosity.QUIET:

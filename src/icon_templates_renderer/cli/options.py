@@ -55,7 +55,7 @@ TOKEN_OPT: str = typer.Option(
 VARIANT_OPT: str | None = typer.Option(
     None,
     "--variant",
-    help="Limit the edit to a single variant (creates an override)",
+    help="Limit the edit to a single variant (set creates an override; unset removes it)",
 )
 
 DRY_RUN_OPT: bool = typer.Option(

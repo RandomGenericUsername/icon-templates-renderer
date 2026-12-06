@@ -193,6 +193,26 @@ class MappingSetResult:
 
 
 @dataclass(frozen=True)
+class MappingUnsetRequest:
+    yaml_path: Path
+    group: str
+    placeholder: str
+    variant: str | None = None
+    roots: ResolvedRoots = field(default_factory=ResolvedRoots)
+    dry_run: bool = False
+    show_diff: bool = False
+
+
+@dataclass(frozen=True)
+class MappingUnsetResult:
+    group: str
+    placeholder: str
+    variant: str | None = None
+    dry_run: bool = False
+    diff_text: str = ""
+
+
+@dataclass(frozen=True)
 class MappingSetDefaultRequest:
     defaults_path: Path
     placeholder: str

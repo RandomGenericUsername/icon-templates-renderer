@@ -19,6 +19,8 @@ from icon_templates_renderer.domain.models import (
     MappingSetResult,
     MappingShowRequest,
     MappingShowResult,
+    MappingUnsetRequest,
+    MappingUnsetResult,
     RenderRequest,
     RenderResult,
     ValidateRequest,
@@ -68,6 +70,7 @@ class FakeIconRenderer:
     validate_error: Exception | None = None
     mapping_show_error: Exception | None = None
     mapping_set_error: Exception | None = None
+    mapping_unset_error: Exception | None = None
     mapping_set_default_error: Exception | None = None
 
     def render(self, request: RenderRequest) -> RenderResult:
@@ -102,6 +105,16 @@ class FakeIconRenderer:
             group=request.group,
             placeholder=request.placeholder,
             token=request.token,
+            variant=request.variant,
+        )
+
+    def mapping_unset(self, request: MappingUnsetRequest) -> MappingUnsetResult:
+        self.calls.append({"command": "mapping_unset", "request": request})
+        if self.mapping_unset_error is not None:
+            raise self.mapping_unset_error
+        return MappingUnsetResult(
+            group=request.group,
+            placeholder=request.placeholder,
             variant=request.variant,
         )
 

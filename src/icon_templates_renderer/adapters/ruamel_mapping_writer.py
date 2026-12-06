@@ -15,6 +15,7 @@ from icon_templates_renderer.domain.exceptions import (
     InvalidManifestFieldError,
     InvalidYamlError,
     MappedVariantDeleteError,
+    MappingEntryNotFoundError,
     UnknownPlaceholderError,
     VariantNotFoundError,
 )
@@ -79,6 +80,31 @@ class RuamelMappingWriter:
         if not isinstance(mappings, dict):
             raise InvalidYamlError(f"'color_mappings' must be a mapping in {yaml_path}")
         mappings[placeholder] = token
+        return self._dump(data, yaml)
+
+    def unset_mapping(
+        self,
+        yaml_path: Path,
+        group: str,
+        variant: str | None,
+        placeholder: str,
+    ) -> str:
+        """Remove one color-mapping pin, dropping a map emptied by the edit."""
+        data, yaml = self._load(yaml_path)
+        group_node = self._require_group(data, group, yaml_path)
+        target: dict[str, Any] = group_node
+        if variant is not None:
+            target = self._find_variant(group_node, group, variant, yaml_path)
+        mappings = target.get("color_mappings")
+        if mappings is None:
+            raise MappingEntryNotFoundError(placeholder, group, variant, yaml_path)
+        if not isinstance(mappings, dict):
+            raise InvalidYamlError(f"'color_mappings' must be a mapping in {yaml_path}")
+        if placeholder not in mappings:
+            raise MappingEntryNotFoundError(placeholder, group, variant, yaml_path)
+        del mappings[placeholder]
+        if not mappings:
+            del target["color_mappings"]
         return self._dump(data, yaml)
 
     def set_default(self, yaml_path: Path, placeholder: str, token: str) -> str:

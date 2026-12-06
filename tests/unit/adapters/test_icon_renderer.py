@@ -12,6 +12,7 @@ from icon_templates_renderer.domain.exceptions import (
     ConfigResolutionError,
     IconNotFoundError,
     InvalidOpacityValueError,
+    MappingEntryNotFoundError,
     TemplateNotFoundError,
     UnknownPlaceholderError,
     UnknownTokenError,
@@ -24,6 +25,7 @@ from icon_templates_renderer.domain.models import (
     MappingSetDefaultRequest,
     MappingSetRequest,
     MappingShowRequest,
+    MappingUnsetRequest,
     RenderRequest,
     ResolvedRoots,
     ValidateRequest,
@@ -760,6 +762,77 @@ class TestIconRendererMappingSet:
             )
         )
         assert "OPACITY_BAR_1" in manifest.read_text(encoding="utf-8")
+
+
+class TestIconRendererMappingUnset:
+    def test_group_unset_writes_file(self, tmp_path: Path) -> None:
+        manifest = _set_manifest(tmp_path)
+        result = _set_renderer().mapping_unset(
+            MappingUnsetRequest(
+                yaml_path=manifest,
+                group="battery",
+                placeholder="COLOR_ACCENT",
+            )
+        )
+        assert result.group == "battery"
+        assert result.variant is None
+        assert result.dry_run is False
+        text = manifest.read_text(encoding="utf-8")
+        assert "COLOR_ACCENT" not in text
+        assert "battery-0" in text
+
+    def test_dry_run_leaves_file_identical(self, tmp_path: Path) -> None:
+        manifest = _set_manifest(tmp_path)
+        before = manifest.read_text(encoding="utf-8")
+        result = _set_renderer().mapping_unset(
+            MappingUnsetRequest(
+                yaml_path=manifest,
+                group="battery",
+                placeholder="COLOR_ACCENT",
+                dry_run=True,
+                show_diff=True,
+            )
+        )
+        assert result.dry_run is True
+        assert manifest.read_text(encoding="utf-8") == before
+        assert "-    COLOR_ACCENT: color12" in result.diff_text
+
+    def test_no_diff_by_default(self, tmp_path: Path) -> None:
+        manifest = _set_manifest(tmp_path)
+        result = _set_renderer().mapping_unset(
+            MappingUnsetRequest(
+                yaml_path=manifest,
+                group="battery",
+                placeholder="COLOR_ACCENT",
+            )
+        )
+        assert result.diff_text == ""
+
+    def test_unknown_placeholder_rejected_without_write(self, tmp_path: Path) -> None:
+        manifest = _set_manifest(tmp_path)
+        before = manifest.read_text(encoding="utf-8")
+        with pytest.raises(MappingEntryNotFoundError):
+            _set_renderer().mapping_unset(
+                MappingUnsetRequest(
+                    yaml_path=manifest,
+                    group="battery",
+                    placeholder="COLOR_MISSING",
+                )
+            )
+        assert manifest.read_text(encoding="utf-8") == before
+
+    def test_unknown_group_rejected_without_write(self, tmp_path: Path) -> None:
+        manifest = _set_manifest(tmp_path)
+        before = manifest.read_text(encoding="utf-8")
+        with pytest.raises(IconNotFoundError):
+            _set_renderer().mapping_unset(
+                MappingUnsetRequest(
+                    yaml_path=manifest,
+                    group="nope",
+                    placeholder="COLOR_ACCENT",
+                )
+            )
+        assert manifest.read_text(encoding="utf-8") == before
 
 
 class TestIconRendererMappingSetDefault:

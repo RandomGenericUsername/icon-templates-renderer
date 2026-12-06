@@ -4,6 +4,16 @@ Notable changes to the `icon-templates-renderer` repo. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the git tags
 (`vMAJOR.MINOR.PATCH`, annotated, never moved).
 
+## [Unreleased]
+
+### Added
+
+- `itr mapping unset ICONS --icon GROUP --placeholder TOKEN [--variant VARIANT]`
+  removes a group pin or a single variant override (REQ-006). An emptied
+  `color_mappings` map is dropped, an unknown group/variant/placeholder is a
+  named error that writes nothing, and `--dry-run` / `--diff` match
+  `mapping set`. The edit is a comment-preserving Ruamel round-trip.
+
 ## [0.6.0] - 2026-12-02
 
 ### Added

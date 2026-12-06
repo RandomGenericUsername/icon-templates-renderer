@@ -50,6 +50,9 @@ class _Stub:
     def mapping_set(self, *args, **kwargs) -> object:
         return None
 
+    def mapping_unset(self, *args, **kwargs) -> object:
+        return None
+
     def mapping_set_default(self, *args, **kwargs) -> object:
         return None
 
@@ -60,6 +63,9 @@ class _Stub:
         return None
 
     def mapping_set_result(self, *args, **kwargs) -> None:
+        return None
+
+    def mapping_unset_result(self, *args, **kwargs) -> None:
         return None
 
     def mapping_set_default_result(self, *args, **kwargs) -> None:

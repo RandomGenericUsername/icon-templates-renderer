@@ -14,7 +14,7 @@ itr render ICONS_YAML [--icon NAME] [--unsafe] [--template-dir DIR] \
                        [--color-scheme FILE] [--output-dir DIR] [--config FILE]
 itr list ICONS_YAML [--icon NAME] [--config FILE]
 itr validate ICONS_YAML [--icon NAME] [--config FILE]
-itr mapping show|set|set-default|register ...
+itr mapping show|set|unset|set-default|register ...
 itr manifest add-group|add-style|set-surface-style|add-variant|delete-variant ...
 itr template analyze|scan|set-placeholder ...
 itr template set-placeholder SVG --shape N (--name TOKEN | --value 0..1) \
@@ -35,6 +35,22 @@ Placeholder names carry their value space. `{{COLOR_*}}` resolves through the co
 verbatim. Any other name keeps the v1 behaviour. In unsafe mode an unresolved or invalid
 placeholder is left verbatim. Write verbs (`mapping set`, `mapping set-default`) apply the same
 rule before writing. See [`docs/TOKEN-FAMILIES.md`](docs/TOKEN-FAMILIES.md).
+
+## Color mapping edits
+
+```console
+itr mapping set   ICONS --icon GROUP --placeholder TOKEN --token VALUE \
+                  [--variant VARIANT] [--unsafe] [--dry-run] [--diff]
+itr mapping unset ICONS --icon GROUP --placeholder TOKEN [--variant VARIANT] \
+                  [--dry-run] [--diff]
+```
+
+- `set` writes the group pin, or a variant override with `--variant`.
+- `unset` removes the pin. Without `--variant` it deletes the group entry; with `--variant` it
+  deletes only that variant's override. A `color_mappings` map emptied by the removal is dropped.
+- Unknown group, variant or placeholder is a named error and writes nothing.
+- `--dry-run` computes the edit without writing; `--diff` prints the unified diff. Both edits are
+  comment-preserving Ruamel round-trips, so unrelated lines are untouched.
 
 ## Manifest rows (schema_major 2)
 
@@ -73,7 +89,7 @@ itr manifest delete-variant ICONS --group NAME --variant NAME
   (not a `colorN` carrier or a producer alias), `OPACITY_*` a numeric literal in `0..1`. Add
   `--vocabulary vocabulary.json` to require COLOR roles to be declared there.
 
-The existing `mapping set` / `set-default` / `register` verbs are unchanged.
+The existing `mapping set` / `unset` / `set-default` / `register` verbs are unchanged.
 
 ## Template authoring
 

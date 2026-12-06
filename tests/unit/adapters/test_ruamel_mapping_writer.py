@@ -8,6 +8,7 @@ from icon_templates_renderer.adapters.ruamel_mapping_writer import RuamelMapping
 from icon_templates_renderer.domain.exceptions import (
     IconNotFoundError,
     InvalidYamlError,
+    MappingEntryNotFoundError,
     UnknownPlaceholderError,
     VariantNotFoundError,
 )
@@ -109,6 +110,135 @@ class TestSetMapping:
     def test_missing_file_rejected(self, tmp_path: Path) -> None:
         with pytest.raises(InvalidYamlError):
             RuamelMappingWriter().set_mapping(tmp_path / "absent.yaml", "battery", None, "K", "v")
+
+
+class TestUnsetMapping:
+    def test_group_unset_removes_only_that_key(self, manifest_path: Path) -> None:
+        import yaml
+
+        new_text = RuamelMappingWriter().unset_mapping(
+            manifest_path, "battery", None, "COLOR_ACCENT"
+        )
+        data = yaml.safe_load(new_text)
+        assert data["battery"]["color_mappings"] == {"COLOR_FOREGROUND": "foreground"}
+        variant = next(v for v in data["battery"]["variants"] if v["name"] == "battery-50")
+        assert variant["color_mappings"] == {"COLOR_ACCENT": "color3"}
+        assert new_text.startswith(HEADER)
+        assert "# group-level mappings" in new_text
+
+    def test_variant_unset_removes_only_that_override(self, manifest_path: Path) -> None:
+        import yaml
+
+        new_text = RuamelMappingWriter().unset_mapping(
+            manifest_path, "battery", "battery-50", "COLOR_ACCENT"
+        )
+        data = yaml.safe_load(new_text)
+        assert data["battery"]["color_mappings"] == {
+            "COLOR_ACCENT": "color12",
+            "COLOR_FOREGROUND": "foreground",
+        }
+        variant = next(v for v in data["battery"]["variants"] if v["name"] == "battery-50")
+        assert "color_mappings" not in variant
+        assert new_text.startswith(HEADER)
+        assert "# group-level mappings" in new_text
+
+    def test_variant_unset_keeps_other_override_entries(self, tmp_path: Path) -> None:
+        import yaml
+
+        path = tmp_path / "icons.yaml"
+        path.write_text(
+            "battery:\n"
+            "  variants:\n"
+            "    - name: battery-0\n"
+            "      template: battery-0.svg\n"
+            "      output: battery-0.svg\n"
+            "      color_mappings:\n"
+            "        COLOR_ACCENT: color3\n"
+            "        COLOR_FOREGROUND: color7\n",
+            encoding="utf-8",
+        )
+        new_text = RuamelMappingWriter().unset_mapping(
+            path, "battery", "battery-0", "COLOR_ACCENT"
+        )
+        variant = yaml.safe_load(new_text)["battery"]["variants"][0]
+        assert variant["color_mappings"] == {"COLOR_FOREGROUND": "color7"}
+
+    def test_empty_group_map_is_dropped(self, tmp_path: Path) -> None:
+        import yaml
+
+        path = tmp_path / "icons.yaml"
+        path.write_text(
+            "battery:\n"
+            "  color_mappings:\n"
+            "    COLOR_ACCENT: color12\n"
+            "  variants: []\n",
+            encoding="utf-8",
+        )
+        new_text = RuamelMappingWriter().unset_mapping(
+            path, "battery", None, "COLOR_ACCENT"
+        )
+        assert "color_mappings" not in yaml.safe_load(new_text)["battery"]
+        assert "color_mappings" not in new_text
+
+    def test_unknown_group_rejected(self, manifest_path: Path) -> None:
+        before = manifest_path.read_text(encoding="utf-8")
+        with pytest.raises(IconNotFoundError):
+            RuamelMappingWriter().unset_mapping(manifest_path, "nope", None, "COLOR_ACCENT")
+        assert manifest_path.read_text(encoding="utf-8") == before
+
+    def test_unknown_variant_rejected(self, manifest_path: Path) -> None:
+        before = manifest_path.read_text(encoding="utf-8")
+        with pytest.raises(VariantNotFoundError):
+            RuamelMappingWriter().unset_mapping(
+                manifest_path, "battery", "nope", "COLOR_ACCENT"
+            )
+        assert manifest_path.read_text(encoding="utf-8") == before
+
+    def test_unknown_placeholder_rejected(self, manifest_path: Path) -> None:
+        before = manifest_path.read_text(encoding="utf-8")
+        with pytest.raises(MappingEntryNotFoundError) as excinfo:
+            RuamelMappingWriter().unset_mapping(
+                manifest_path, "battery", None, "COLOR_MISSING"
+            )
+        assert "group 'battery'" in str(excinfo.value)
+        assert manifest_path.read_text(encoding="utf-8") == before
+
+    def test_absent_variant_color_mappings_rejected(self, manifest_path: Path) -> None:
+        before = manifest_path.read_text(encoding="utf-8")
+        with pytest.raises(MappingEntryNotFoundError) as excinfo:
+            RuamelMappingWriter().unset_mapping(
+                manifest_path, "battery", "battery-0", "COLOR_ACCENT"
+            )
+        assert "variant 'battery-0'" in str(excinfo.value)
+        assert manifest_path.read_text(encoding="utf-8") == before
+
+    def test_set_then_unset_round_trips_semantics(self, tmp_path: Path) -> None:
+        import yaml
+
+        path = tmp_path / "icons.yaml"
+        original_text = (
+            "battery:\n"
+            "  color_mappings:\n"
+            "    COLOR_FOREGROUND: foreground\n"
+            "  variants: []\n"
+        )
+        path.write_text(original_text, encoding="utf-8")
+        original = yaml.safe_load(original_text)
+        writer = RuamelMappingWriter()
+        set_text = writer.set_mapping(path, "battery", None, "COLOR_ACCENT", "color12")
+        assert yaml.safe_load(set_text)["battery"]["color_mappings"] == {
+            "COLOR_FOREGROUND": "foreground",
+            "COLOR_ACCENT": "color12",
+        }
+        path.write_text(set_text, encoding="utf-8")
+        unset_text = writer.unset_mapping(path, "battery", None, "COLOR_ACCENT")
+        assert yaml.safe_load(unset_text) == original
+
+    def test_missing_file_rejected(self, tmp_path: Path) -> None:
+        with pytest.raises(InvalidYamlError):
+            RuamelMappingWriter().unset_mapping(
+                tmp_path / "absent.yaml", "battery", None, "COLOR_ACCENT"
+            )
 
 
 class TestSetDefault:

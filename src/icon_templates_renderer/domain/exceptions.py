@@ -74,6 +74,24 @@ class ColorSchemeNotFoundError(IconRendererError):
     """The color scheme file does not exist or its format is unsupported."""
 
 
+class MappingEntryNotFoundError(IconRendererError):
+    """A placeholder key is absent from the requested color_mappings scope."""
+
+    def __init__(
+        self,
+        name: str,
+        group: str,
+        variant: str | None = None,
+        yaml_path: Path | None = None,
+    ) -> None:
+        self.name = name
+        self.group = group
+        self.variant = variant
+        scope = f"group '{group}'" if variant is None else f"variant '{variant}' of group '{group}'"
+        location = f": {yaml_path}" if yaml_path is not None else ""
+        super().__init__(f"Mapping entry '{name}' not found in {scope}{location}")
+
+
 class MissingMappingError(IconRendererError):
     """A {{placeholder}} in an SVG has no entry in the color_mappings for this icon."""
 
@@ -225,6 +243,7 @@ __all__ = [
     "InvalidTemplateOpacityValueError",
     "InvalidYamlError",
     "MappedVariantDeleteError",
+    "MappingEntryNotFoundError",
     "MissingMappingError",
     "TemplateAttributeFamilyError",
     "TemplateNotFoundError",

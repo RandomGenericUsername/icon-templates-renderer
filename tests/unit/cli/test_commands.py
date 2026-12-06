@@ -228,6 +228,76 @@ class TestMappingSetCommand:
         assert "Error: Token 'surface'" in result.stderr
 
 
+class TestMappingUnsetCommand:
+    def test_mapping_unset_threads_flags(
+        self, runner, cli_deps_with_renderer, fake_icon_renderer, tmp_path
+    ) -> None:
+        icons_yaml = tmp_path / "icons.yaml"
+        icons_yaml.write_text("battery: {}\n")
+        result = runner.invoke(
+            app,
+            [
+                "mapping",
+                "unset",
+                str(icons_yaml),
+                "--icon",
+                "battery",
+                "--placeholder",
+                "COLOR_ACCENT",
+                "--variant",
+                "battery-0",
+                "--dry-run",
+                "--diff",
+            ],
+        )
+        assert result.exit_code == 0, result.stderr
+        call = fake_icon_renderer.calls[0]
+        assert call["command"] == "mapping_unset"
+        request = call["request"]
+        assert (request.group, request.placeholder) == ("battery", "COLOR_ACCENT")
+        assert request.variant == "battery-0"
+        assert request.dry_run is True
+        assert request.show_diff is True
+
+    def test_mapping_unset_requires_icon(
+        self, runner, cli_deps_with_renderer, fake_icon_renderer, tmp_path
+    ) -> None:
+        icons_yaml = tmp_path / "icons.yaml"
+        icons_yaml.write_text("battery: {}\n")
+        result = runner.invoke(
+            app,
+            ["mapping", "unset", str(icons_yaml), "--placeholder", "COLOR_ACCENT"],
+        )
+        assert result.exit_code == 1
+        assert "Error: --icon is required for mapping unset" in result.stderr
+        assert not fake_icon_renderer.calls
+
+    def test_mapping_unset_error_exits_non_zero(
+        self, runner, cli_deps_with_renderer, fake_icon_renderer, tmp_path
+    ) -> None:
+        from icon_templates_renderer.domain.exceptions import MappingEntryNotFoundError
+
+        icons_yaml = tmp_path / "icons.yaml"
+        icons_yaml.write_text("battery: {}\n")
+        fake_icon_renderer.mapping_unset_error = MappingEntryNotFoundError(
+            "COLOR_MISSING", "battery"
+        )
+        result = runner.invoke(
+            app,
+            [
+                "mapping",
+                "unset",
+                str(icons_yaml),
+                "--icon",
+                "battery",
+                "--placeholder",
+                "COLOR_MISSING",
+            ],
+        )
+        assert result.exit_code == 1
+        assert "Error: Mapping entry 'COLOR_MISSING'" in result.stderr
+
+
 class TestMappingSetDefaultCommand:
     def test_set_default_threads_flags(
         self, runner, cli_deps_with_renderer, fake_icon_renderer, tmp_path

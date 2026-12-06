@@ -25,11 +25,12 @@ from icon_templates_renderer.domain.models import (
     MappingSetDefaultRequest,
     MappingSetRequest,
     MappingShowRequest,
+    MappingUnsetRequest,
     ResolvedRoots,
 )
 from icon_templates_renderer.factory import CliDependencies
 
-mapping_app = typer.Typer(help="Inspect icon color mappings (read-only).")
+mapping_app = typer.Typer(help="Inspect and edit icon color mappings.")
 
 
 @mapping_app.command("show")
@@ -105,6 +106,48 @@ def set_command(
         )
         result = deps.icon_renderer.mapping_set(request)
         deps.output_adapter.mapping_set_result(result)
+    except IconRendererError as exc:
+        deps.output_adapter.error(exc)
+        raise typer.Exit(code=1) from None
+
+
+@mapping_app.command("unset")
+def unset_command(
+    ctx: typer.Context,
+    yaml_file: Path = typer.Argument(..., help="Path to the icons YAML file"),  # noqa: B008
+    icon: str | None = ICON_OPT,
+    placeholder: str = PLACEHOLDER_OPT,
+    variant: str | None = VARIANT_OPT,
+    dry_run: bool = DRY_RUN_OPT,
+    diff: bool = DIFF_OPT,
+    template_dir: Path | None = TEMPLATE_DIR_OPT,
+    color_scheme: Path | None = COLOR_SCHEME_OPT,
+    config: Path | None = CONFIG_OPT,
+) -> None:
+    """Remove one color mapping pin (group scope, or variant override with --variant)."""
+    deps: CliDependencies = ctx.obj["deps"]
+    try:
+        if icon is None:
+            raise IconRendererError("--icon is required for mapping unset")
+        roots: ResolvedRoots = resolve_roots(
+            deps,
+            config,
+            template_dir,
+            color_scheme,
+            None,
+            required=False,
+        )
+        request = MappingUnsetRequest(
+            yaml_path=Path(yaml_file).resolve(),
+            group=icon,
+            placeholder=placeholder,
+            variant=variant,
+            roots=roots,
+            dry_run=dry_run,
+            show_diff=diff,
+        )
+        result = deps.icon_renderer.mapping_unset(request)
+        deps.output_adapter.mapping_unset_result(result)
     except IconRendererError as exc:
         deps.output_adapter.error(exc)
         raise typer.Exit(code=1) from None

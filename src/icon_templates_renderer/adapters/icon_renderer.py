@@ -26,6 +26,8 @@ from icon_templates_renderer.domain.models import (
     MappingSetResult,
     MappingShowRequest,
     MappingShowResult,
+    MappingUnsetRequest,
+    MappingUnsetResult,
     RenderedVariant,
     RenderRequest,
     RenderResult,
@@ -222,6 +224,27 @@ class IconRenderer:
             group=request.group,
             placeholder=request.placeholder,
             token=request.token,
+            variant=request.variant,
+            dry_run=request.dry_run,
+            diff_text=diff_text,
+        )
+
+    def mapping_unset(self, request: MappingUnsetRequest) -> MappingUnsetResult:
+        """Remove one group- or variant-scoped mapping pin. Atomic unless dry-run."""
+        new_text = self._mapping_writer.unset_mapping(
+            request.yaml_path,
+            request.group,
+            request.variant,
+            request.placeholder,
+        )
+        diff_text = (
+            self._mapping_writer.diff(request.yaml_path, new_text) if request.show_diff else ""
+        )
+        if not request.dry_run:
+            self._atomic_write(request.yaml_path, new_text)
+        return MappingUnsetResult(
+            group=request.group,
+            placeholder=request.placeholder,
             variant=request.variant,
             dry_run=request.dry_run,
             diff_text=diff_text,
