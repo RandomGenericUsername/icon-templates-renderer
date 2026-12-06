@@ -24,3 +24,10 @@ def test_pinned_contract_is_the_0_2_0_release() -> None:
     # moves this; the explicit literals catch a silent rollback of the lock.
     assert CONTRACT_VERSION == "0.2.0"
     assert DATA_VERSION == 2
+
+
+def test_release_version_is_0_6_1() -> None:
+    result = CliRunner().invoke(app, ["--version"])
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout.strip() == "0.6.1 contract 0.2.0"
