@@ -43,6 +43,21 @@ SELECTED_STYLE_OPT: str | None = typer.Option(  # noqa: B008
     "--style",
     help="Declared style the surface renders (required unless --unset)",
 )
+TARGET_CATEGORY_OPT: str = typer.Option(  # noqa: B008
+    ...,
+    "--category",
+    help="Consumer category whose drawing is selected: bar or panel",
+)
+CELL_OPT: str = typer.Option(  # noqa: B008
+    ...,
+    "--cell",
+    help="Missing cell as '<state>/<style>'",
+)
+TARGET_STYLE_OPT: str | None = typer.Option(  # noqa: B008
+    None,
+    "--to",
+    help="'not_drawn' or a declared style drawn for that state (required unless --unset)",
+)
 UNSET_OPT: bool = typer.Option(  # noqa: B008
     False,
     "--unset",
@@ -203,6 +218,94 @@ def set_surface_style_command(
                 f" {manifest_file}."
             )
         _apply(path, new_text, message, deps)
+    except IconRendererError as exc:
+        deps.output_adapter.error(exc)
+        raise typer.Exit(code=1) from None
+
+
+
+@manifest_app.command("set-category-style")
+def set_category_style_command(
+    ctx: typer.Context,
+    manifest_file: Path = typer.Argument(..., help="Path to the icons YAML file"),  # noqa: B008
+    group: str = GROUP_OPT,
+    category: str = TARGET_CATEGORY_OPT,
+    style: str | None = SELECTED_STYLE_OPT,
+    unset: bool = UNSET_OPT,
+) -> None:
+    """Select which declared style a consumer category renders (or clear it)."""
+    deps: CliDependencies = ctx.obj["deps"]
+    try:
+        if unset and style is not None:
+            raise InvalidManifestFieldError(
+                "--style", style, "cannot be combined with --unset"
+            )
+        if not unset and style is None:
+            raise InvalidManifestFieldError(
+                "--style", "", "is required unless --unset is passed"
+            )
+        path = Path(manifest_file).resolve()
+        new_text = RuamelMappingWriter().set_category_style(
+            path, group, category, style, unset=unset
+        )
+        if unset:
+            message = (
+                f"Removed category_styles[{category!r}] from group '{group}' in"
+                f" {manifest_file}."
+            )
+        else:
+            message = (
+                f"Set category_styles[{category!r}] = {style!r} for group '{group}' in"
+                f" {manifest_file}."
+            )
+        _apply(path, new_text, message, deps)
+    except IconRendererError as exc:
+        deps.output_adapter.error(exc)
+        raise typer.Exit(code=1) from None
+
+
+@manifest_app.command("substitution-set")
+def substitution_set_command(
+    ctx: typer.Context,
+    manifest_file: Path = typer.Argument(..., help="Path to the icons YAML file"),  # noqa: B008
+    group: str = GROUP_OPT,
+    cell: str = CELL_OPT,
+    target: str = TARGET_STYLE_OPT,
+) -> None:
+    """Answer a missing '<state>/<style>' cell with a style or 'not_drawn'."""
+    deps: CliDependencies = ctx.obj["deps"]
+    try:
+        path = Path(manifest_file).resolve()
+        new_text = RuamelMappingWriter().set_substitution(path, group, cell, target)
+        _apply(
+            path,
+            new_text,
+            f"Set substitutions[{cell!r}] = {target!r} for group '{group}' in {manifest_file}.",
+            deps,
+        )
+    except IconRendererError as exc:
+        deps.output_adapter.error(exc)
+        raise typer.Exit(code=1) from None
+
+
+@manifest_app.command("substitution-unset")
+def substitution_unset_command(
+    ctx: typer.Context,
+    manifest_file: Path = typer.Argument(..., help="Path to the icons YAML file"),  # noqa: B008
+    group: str = GROUP_OPT,
+    cell: str = CELL_OPT,
+) -> None:
+    """Clear a substitution: the cell prefills the default drawing again."""
+    deps: CliDependencies = ctx.obj["deps"]
+    try:
+        path = Path(manifest_file).resolve()
+        new_text = RuamelMappingWriter().set_substitution(path, group, cell, unset=True)
+        _apply(
+            path,
+            new_text,
+            f"Removed substitutions[{cell!r}] from group '{group}' in {manifest_file}.",
+            deps,
+        )
     except IconRendererError as exc:
         deps.output_adapter.error(exc)
         raise typer.Exit(code=1) from None

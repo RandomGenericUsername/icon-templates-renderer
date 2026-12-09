@@ -207,6 +207,120 @@ class RuamelMappingWriter:
         styles.append(style)
         return self._dump(data, yaml)
 
+    def set_category_style(
+        self,
+        yaml_path: Path,
+        group: str,
+        category: str,
+        style: str | None = None,
+        *,
+        unset: bool = False,
+    ) -> str:
+        """Select the style a consumer category renders (``category_styles``).
+
+        A place's drawing follows where it lives: ``bar`` (the wallpaper band)
+        or ``panel`` (glass). ``style`` must be declared by the group; with
+        ``unset`` the override is removed (the category falls back to
+        ``default_style``, else ``styles[0]``) and the map is dropped when the
+        last entry goes.
+        """
+        data, yaml = self._load(yaml_path)
+        group_node = self._require_group(data, group, yaml_path)
+        if category not in ("bar", "panel"):
+            raise InvalidManifestFieldError(
+                "category", category, "must be 'bar' or 'panel'"
+            )
+        declared_styles = self._declared_styles(group_node, group, yaml_path)
+        if not unset and style is not None and style not in declared_styles:
+            raise InvalidManifestFieldError(
+                "style",
+                style,
+                f"is not declared by group '{group}' ({', '.join(declared_styles)})",
+            )
+
+        target = group_node.get("category_styles")
+        if target is not None and not isinstance(target, dict):
+            raise InvalidYamlError(f"'category_styles' must be a mapping in {yaml_path}")
+
+        if unset:
+            if target is None or category not in target:
+                if target is not None and not target:
+                    del group_node["category_styles"]
+                    return self._dump(data, yaml)
+                return yaml_path.read_text(encoding="utf-8")
+            del target[category]
+            if not target:
+                del group_node["category_styles"]
+            return self._dump(data, yaml)
+
+        if target is None:
+            target = {}
+            group_node["category_styles"] = target
+        target[category] = style
+        return self._dump(data, yaml)
+
+    def set_substitution(
+        self,
+        yaml_path: Path,
+        group: str,
+        cell: str,
+        target: str | None = None,
+        *,
+        unset: bool = False,
+    ) -> str:
+        """Answer a missing ``<state>/<style>`` cell (``substitutions``).
+
+        ``target`` is ``not_drawn`` (the honest empty) or a declared style
+        drawn for that state. With ``unset`` the entry is removed (the cell
+        prefills the default drawing again).
+        """
+        data, yaml = self._load(yaml_path)
+        group_node = self._require_group(data, group, yaml_path)
+        state, sep, style = cell.partition("/")
+        if not sep or not state or not style or "/" in style:
+            raise InvalidManifestFieldError(
+                "cell", cell, "must be '<state>/<style>'"
+            )
+        declared_styles = self._declared_styles(group_node, group, yaml_path)
+        if style not in declared_styles:
+            raise InvalidManifestFieldError(
+                "style",
+                style,
+                f"is not declared by group '{group}' ({', '.join(declared_styles)})",
+            )
+        if not unset:
+            if target is None:
+                raise InvalidManifestFieldError(
+                    "target", "", "is required unless --unset is passed"
+                )
+            if target != "not_drawn" and target not in declared_styles:
+                raise InvalidManifestFieldError(
+                    "target",
+                    target,
+                    f"must be 'not_drawn' or a declared style ({', '.join(declared_styles)})",
+                )
+
+        existing = group_node.get("substitutions")
+        if existing is not None and not isinstance(existing, dict):
+            raise InvalidYamlError(f"'substitutions' must be a mapping in {yaml_path}")
+
+        if unset:
+            if existing is None or cell not in existing:
+                if existing is not None and not existing:
+                    del group_node["substitutions"]
+                    return self._dump(data, yaml)
+                return yaml_path.read_text(encoding="utf-8")
+            del existing[cell]
+            if not existing:
+                del group_node["substitutions"]
+            return self._dump(data, yaml)
+
+        if existing is None:
+            existing = {}
+            group_node["substitutions"] = existing
+        existing[cell] = target
+        return self._dump(data, yaml)
+
     def set_surface_style(
         self,
         yaml_path: Path,

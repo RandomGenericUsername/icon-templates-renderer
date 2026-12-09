@@ -596,3 +596,93 @@ class TestSetSurfaceStyle:
             RuamelMappingWriter().set_surface_style(
                 surface_manifest_path, "ui", "dark-glass", unset=True
             )
+
+
+class TestSetCategoryStyle:
+    def _path(self, tmp_path: Path) -> Path:
+        path = tmp_path / "icons.yaml"
+        path.write_text(_surface_manifest(), encoding="utf-8")
+        return path
+
+    def test_writes_the_category_map(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        new_text = RuamelMappingWriter().set_category_style(path, "bluetooth", "panel", "badge")
+        assert _load(new_text)["bluetooth"]["category_styles"] == {"panel": "badge"}
+        assert path.read_text(encoding="utf-8") == _surface_manifest()
+
+    def test_updates_and_keeps_other_categories(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        first = RuamelMappingWriter().set_category_style(path, "bluetooth", "bar", "rune")
+        path.write_text(first, encoding="utf-8")
+        second = RuamelMappingWriter().set_category_style(path, "bluetooth", "panel", "badge")
+        assert _load(second)["bluetooth"]["category_styles"] == {
+            "bar": "rune",
+            "panel": "badge",
+        }
+
+    def test_unset_last_entry_removes_the_map(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        written = RuamelMappingWriter().set_category_style(path, "bluetooth", "panel", "badge")
+        path.write_text(written, encoding="utf-8")
+        new_text = RuamelMappingWriter().set_category_style(
+            path, "bluetooth", "panel", unset=True
+        )
+        assert "category_styles" not in _load(new_text)["bluetooth"]
+
+    def test_rejects_an_unknown_category(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        with pytest.raises(InvalidManifestFieldError):
+            RuamelMappingWriter().set_category_style(path, "bluetooth", "desktop", "rune")
+
+    def test_rejects_an_undeclared_style(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        with pytest.raises(InvalidManifestFieldError):
+            RuamelMappingWriter().set_category_style(path, "bluetooth", "panel", "nope")
+
+
+class TestSetSubstitution:
+    def _path(self, tmp_path: Path) -> Path:
+        path = tmp_path / "icons.yaml"
+        path.write_text(_surface_manifest(), encoding="utf-8")
+        return path
+
+    def test_writes_a_substitution(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        new_text = RuamelMappingWriter().set_substitution(
+            path, "bluetooth", "bluetooth-off/badge", "not_drawn"
+        )
+        assert _load(new_text)["bluetooth"]["substitutions"] == {
+            "bluetooth-off/badge": "not_drawn"
+        }
+
+    def test_accepts_a_declared_style_target(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        new_text = RuamelMappingWriter().set_substitution(
+            path, "bluetooth", "bluetooth-off/badge", "rune"
+        )
+        assert _load(new_text)["bluetooth"]["substitutions"] == {
+            "bluetooth-off/badge": "rune"
+        }
+
+    def test_unset_removes_the_entry_and_map(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        written = RuamelMappingWriter().set_substitution(
+            path, "bluetooth", "bluetooth-off/badge", "not_drawn"
+        )
+        path.write_text(written, encoding="utf-8")
+        new_text = RuamelMappingWriter().set_substitution(
+            path, "bluetooth", "bluetooth-off/badge", unset=True
+        )
+        assert "substitutions" not in _load(new_text)["bluetooth"]
+
+    def test_rejects_a_bad_cell(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        with pytest.raises(InvalidManifestFieldError):
+            RuamelMappingWriter().set_substitution(path, "bluetooth", "off", "rune")
+
+    def test_rejects_an_undeclared_target(self, tmp_path: Path) -> None:
+        path = self._path(tmp_path)
+        with pytest.raises(InvalidManifestFieldError):
+            RuamelMappingWriter().set_substitution(
+                path, "bluetooth", "bluetooth-off/badge", "nope"
+            )
