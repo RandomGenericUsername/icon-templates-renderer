@@ -259,6 +259,37 @@ class RuamelMappingWriter:
         target[category] = style
         return self._dump(data, yaml)
 
+    def set_default_style(
+        self,
+        yaml_path: Path,
+        group: str,
+        style: str | None = None,
+        *,
+        unset: bool = False,
+    ) -> str:
+        """Select the icon's default drawing (``default_style``).
+
+        Every icon has a default drawing; the bar and panel rows can override
+        it. With ``unset`` the key is removed and the schema fallback
+        (``styles[0]``) applies again.
+        """
+        data, yaml = self._load(yaml_path)
+        group_node = self._require_group(data, group, yaml_path)
+        if unset:
+            if "default_style" not in group_node:
+                return yaml_path.read_text(encoding="utf-8")
+            del group_node["default_style"]
+            return self._dump(data, yaml)
+        declared_styles = self._declared_styles(group_node, group, yaml_path)
+        if style is None or style not in declared_styles:
+            raise InvalidManifestFieldError(
+                "style",
+                style or "",
+                f"is not declared by group '{group}' ({', '.join(declared_styles)})",
+            )
+        group_node["default_style"] = style
+        return self._dump(data, yaml)
+
     def set_substitution(
         self,
         yaml_path: Path,

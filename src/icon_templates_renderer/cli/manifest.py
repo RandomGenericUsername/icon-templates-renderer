@@ -264,6 +264,39 @@ def set_category_style_command(
         raise typer.Exit(code=1) from None
 
 
+@manifest_app.command("set-default-style")
+def set_default_style_command(
+    ctx: typer.Context,
+    manifest_file: Path = typer.Argument(..., help="Path to the icons YAML file"),  # noqa: B008
+    group: str = GROUP_OPT,
+    style: str | None = SELECTED_STYLE_OPT,
+    unset: bool = UNSET_OPT,
+) -> None:
+    """Select the icon's default drawing (or clear it back to styles[0])."""
+    deps: CliDependencies = ctx.obj["deps"]
+    try:
+        if unset and style is not None:
+            raise InvalidManifestFieldError(
+                "--style", style, "cannot be combined with --unset"
+            )
+        if not unset and style is None:
+            raise InvalidManifestFieldError(
+                "--style", "", "is required unless --unset is passed"
+            )
+        path = Path(manifest_file).resolve()
+        new_text = RuamelMappingWriter().set_default_style(
+            path, group, style, unset=unset
+        )
+        if unset:
+            message = f"Removed default_style from group '{group}' in {manifest_file}."
+        else:
+            message = f"Set default_style = {style!r} for group '{group}' in {manifest_file}."
+        _apply(path, new_text, message, deps)
+    except IconRendererError as exc:
+        deps.output_adapter.error(exc)
+        raise typer.Exit(code=1) from None
+
+
 @manifest_app.command("substitution-set")
 def substitution_set_command(
     ctx: typer.Context,
