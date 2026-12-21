@@ -26,8 +26,8 @@ def test_pinned_contract_is_the_0_2_0_release() -> None:
     assert DATA_VERSION == 2
 
 
-def test_release_version_is_0_7_4() -> None:
+def test_release_version_is_0_7_5() -> None:
     result = CliRunner().invoke(app, ["--version"])
 
     assert result.exit_code == 0, result.output
-    assert result.stdout.strip() == "0.7.4 contract 0.2.0"
+    assert result.stdout.strip() == "0.7.5 contract 0.2.0"

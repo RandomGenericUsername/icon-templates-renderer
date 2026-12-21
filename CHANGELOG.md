@@ -4,6 +4,22 @@ Notable changes to the `icon-templates-renderer` repo. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow the git tags
 (`vMAJOR.MINOR.PATCH`, annotated, never moved).
 
+## [0.7.5] - 2026-12-21
+
+### Added
+
+- `mapping set` / `mapping unset` accept `--style STYLE` to author the
+  schema_major 3 persistent style layer `group.style_mappings[STYLE][TOKEN]`
+  (mutually exclusive with `--variant`; requires a declared style; refuses
+  reserved surface ink `COLOR_FOREGROUND` / `COLOR_JOIN`). Unset drops an
+  emptied style map and an emptied `style_mappings` map.
+- `MappingResolutionService` and `IconGroup.resolve_mappings` merge
+  `defaults < group < style_mappings[variant.style] < variant`; `mapping show`
+  reports origin `style`.
+- Config loader/schema parse `styles`, `style_mappings` and variant `style`, and
+  validate style keys, token/value forms and reserved ink. Absent keys preserve
+  prior behavior.
+
 ## [0.6.1] - 2026-12-05
 
 ### Added
