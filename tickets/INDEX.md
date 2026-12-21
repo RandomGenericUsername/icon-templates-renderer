@@ -14,6 +14,7 @@
 - [REQ-004-surface-style-verb](./REQ-004-surface-style-verb/ticket.md) — Surface style selection verb (`surface_styles` write) | `done` | openspec: surface-style-verb; tag `v0.5.0`
 - [REQ-005-opacity-placeholder-verb](./REQ-005-opacity-placeholder-verb/ticket.md) — Opacity placeholder authoring on template shapes | `done` | openspec: opacity-placeholder-verb; tag `v0.6.0`
 - [REQ-006-mapping-unset-verb](./REQ-006-mapping-unset-verb/ticket.md) — Mapping unset verb (remove a color-mapping pin) | `done` | openspec: mapping-unset-verb; tag `v0.6.1`
+- [REQ-007-style-mappings-scope](./REQ-007-style-mappings-scope/ticket.md) — Style-level color mappings (`style_mappings`) authoring, resolution and origin | `in-progress` | openspec: style-mappings-scope
 
 ## Bugs
 
