@@ -168,10 +168,16 @@ class IconRenderer:
             for variant in group.variants:
                 if not variant.template.exists():
                     raise TemplateNotFoundError(variant.template)
+                style_layer = (
+                    dict(group.style_mappings.get(variant.style, {}))
+                    if variant.style is not None
+                    else {}
+                )
                 entries = self._mapping_service.merge_with_origin(
                     vocab.as_dict(),
                     dict(group.color_mappings),
                     dict(variant.color_mappings),
+                    style_mappings=style_layer,
                 )
                 for entry in entries:
                     if token_family(entry.placeholder) is TokenFamily.OPACITY:
@@ -214,6 +220,7 @@ class IconRenderer:
             request.variant,
             request.placeholder,
             request.token,
+            style=request.style,
         )
         diff_text = (
             self._mapping_writer.diff(request.yaml_path, new_text) if request.show_diff else ""
@@ -225,6 +232,7 @@ class IconRenderer:
             placeholder=request.placeholder,
             token=request.token,
             variant=request.variant,
+            style=request.style,
             dry_run=request.dry_run,
             diff_text=diff_text,
         )
@@ -236,6 +244,7 @@ class IconRenderer:
             request.group,
             request.variant,
             request.placeholder,
+            style=request.style,
         )
         diff_text = (
             self._mapping_writer.diff(request.yaml_path, new_text) if request.show_diff else ""
@@ -246,6 +255,7 @@ class IconRenderer:
             group=request.group,
             placeholder=request.placeholder,
             variant=request.variant,
+            style=request.style,
             dry_run=request.dry_run,
             diff_text=diff_text,
         )
@@ -293,6 +303,9 @@ class IconRenderer:
         for group in groups:
             for placeholder in set(group.color_mappings):
                 shadow_sets.setdefault(placeholder, set()).add(group.name)
+            for style_map in group.style_mappings.values():
+                for placeholder in set(style_map):
+                    shadow_sets.setdefault(placeholder, set()).add(group.name)
             for variant in group.variants:
                 for placeholder in set(variant.color_mappings):
                     shadow_sets.setdefault(placeholder, set()).add(group.name)

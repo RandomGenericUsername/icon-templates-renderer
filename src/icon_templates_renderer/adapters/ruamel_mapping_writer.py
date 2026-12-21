@@ -20,6 +20,7 @@ from icon_templates_renderer.domain.exceptions import (
     VariantNotFoundError,
 )
 from icon_templates_renderer.domain.manifest import (
+    RESERVED_INK_TOKENS,
     validate_group_name,
     validate_output_name,
     validate_serves,
@@ -60,7 +61,12 @@ class RuamelMappingWriter:
         variant: str | None,
         placeholder: str,
         token: str,
+        style: str | None = None,
     ) -> str:
+        if variant is not None and style is not None:
+            raise InvalidManifestFieldError(
+                "style", style, "cannot be combined with --variant"
+            )
         data, yaml = self._load(yaml_path)
         if group not in data:
             raise IconNotFoundError(group, yaml_path)
@@ -70,6 +76,17 @@ class RuamelMappingWriter:
             data[group] = group_node
         if not isinstance(group_node, dict):
             raise InvalidYamlError(f"Icon '{group}' must be a mapping in {yaml_path}")
+        if style is not None:
+            if placeholder in RESERVED_INK_TOKENS:
+                raise InvalidManifestFieldError(
+                    f"style_mappings[{style!r}].{placeholder}",
+                    token,
+                    "is a reserved surface-ink token (COLOR_FOREGROUND/COLOR_JOIN) and"
+                    " is never pinnable at style level",
+                )
+            style_map = self._style_mapping_map(group_node, group, style, yaml_path)
+            style_map[placeholder] = token
+            return self._dump(data, yaml)
         target: dict[str, Any] = group_node
         if variant is not None:
             target = self._find_variant(group_node, group, variant, yaml_path)
@@ -88,10 +105,45 @@ class RuamelMappingWriter:
         group: str,
         variant: str | None,
         placeholder: str,
+        style: str | None = None,
     ) -> str:
         """Remove one color-mapping pin, dropping a map emptied by the edit."""
+        if variant is not None and style is not None:
+            raise InvalidManifestFieldError(
+                "style", style, "cannot be combined with --variant"
+            )
         data, yaml = self._load(yaml_path)
         group_node = self._require_group(data, group, yaml_path)
+        if style is not None:
+            self._require_declared_style(group_node, group, style, yaml_path)
+            style_mappings = group_node.get("style_mappings")
+            if style_mappings is None:
+                raise MappingEntryNotFoundError(
+                    placeholder, group, yaml_path=yaml_path, style=style
+                )
+            if not isinstance(style_mappings, dict):
+                raise InvalidYamlError(
+                    f"'style_mappings' must be a mapping in {yaml_path}"
+                )
+            style_map = style_mappings.get(style)
+            if style_map is None:
+                raise MappingEntryNotFoundError(
+                    placeholder, group, yaml_path=yaml_path, style=style
+                )
+            if not isinstance(style_map, dict):
+                raise InvalidYamlError(
+                    f"'style_mappings[{style!r}]' must be a mapping in {yaml_path}"
+                )
+            if placeholder not in style_map:
+                raise MappingEntryNotFoundError(
+                    placeholder, group, yaml_path=yaml_path, style=style
+                )
+            del style_map[placeholder]
+            if not style_map:
+                del style_mappings[style]
+            if not style_mappings:
+                del group_node["style_mappings"]
+            return self._dump(data, yaml)
         target: dict[str, Any] = group_node
         if variant is not None:
             target = self._find_variant(group_node, group, variant, yaml_path)
@@ -106,6 +158,49 @@ class RuamelMappingWriter:
         if not mappings:
             del target["color_mappings"]
         return self._dump(data, yaml)
+
+    def _style_mapping_map(
+        self,
+        group_node: dict[str, Any],
+        group: str,
+        style: str,
+        yaml_path: Path,
+    ) -> dict[str, Any]:
+        self._require_declared_style(group_node, group, style, yaml_path)
+        style_mappings = group_node.get("style_mappings")
+        if style_mappings is None:
+            style_mappings = CommentedMap()
+            self._insert_before(group_node, "variants", "style_mappings", style_mappings)
+        elif not isinstance(style_mappings, dict):
+            raise InvalidYamlError(f"'style_mappings' must be a mapping in {yaml_path}")
+        style_map = style_mappings.get(style)
+        if style_map is None:
+            style_map = CommentedMap()
+            style_mappings[style] = style_map
+        elif not isinstance(style_map, dict):
+            raise InvalidYamlError(f"'style_mappings[{style!r}]' must be a mapping in {yaml_path}")
+        return style_map
+
+    @staticmethod
+    def _require_declared_style(
+        group_node: dict[str, Any], group: str, style: str, yaml_path: Path
+    ) -> None:
+        styles = group_node.get("styles")
+        if styles is None:
+            raise InvalidManifestFieldError(
+                "style",
+                style,
+                f"is not declared by group '{group}': the group declares no `styles` axis",
+            )
+        if not isinstance(styles, list):
+            raise InvalidYamlError(f"'styles' must be a list in {yaml_path}")
+        declared = [str(item) for item in styles]
+        if style not in declared:
+            raise InvalidManifestFieldError(
+                "style",
+                style,
+                f"is not declared by group '{group}' ({', '.join(declared)})",
+            )
 
     def set_default(self, yaml_path: Path, placeholder: str, token: str) -> str:
         data, yaml = self._load(yaml_path)

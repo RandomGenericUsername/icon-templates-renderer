@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -29,6 +30,7 @@ class Variant:
     template: Path
     output: Path
     color_mappings: MappingProxyType[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    style: str | None = None
 
 
 @dataclass(frozen=True)
@@ -39,18 +41,26 @@ class IconGroup:
     unsafe: bool = False
     variants: tuple[Variant, ...] = ()
     color_mappings: MappingProxyType[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    styles: tuple[str, ...] = ()
+    style_mappings: MappingProxyType[str, Mapping[str, str]] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
     def resolve_mappings(
         self,
         variant: Variant,
         vocab_defaults: dict[str, str] | None = None,
     ) -> dict[str, str]:
-        """Merge vocabulary defaults, group-level, and variant-level color_mappings.
+        """Merge defaults, group, style and variant color_mappings.
 
-        Priority (highest to lowest): variant > group > vocab_defaults.
+        Priority (highest to lowest): variant > style > group > vocab_defaults.
+        An absent variant style or style entry contributes no style layer.
         """
         base = vocab_defaults or {}
-        return {**base, **self.color_mappings, **variant.color_mappings}
+        style_layer: Mapping[str, str] = (
+            self.style_mappings.get(variant.style, {}) if variant.style is not None else {}
+        )
+        return {**base, **self.color_mappings, **style_layer, **variant.color_mappings}
 
 
 @dataclass(frozen=True)
@@ -176,6 +186,7 @@ class MappingSetRequest:
     placeholder: str
     token: str
     variant: str | None = None
+    style: str | None = None
     roots: ResolvedRoots = field(default_factory=ResolvedRoots)
     unsafe: bool = False
     dry_run: bool = False
@@ -188,6 +199,7 @@ class MappingSetResult:
     placeholder: str
     token: str
     variant: str | None = None
+    style: str | None = None
     dry_run: bool = False
     diff_text: str = ""
 
@@ -198,6 +210,7 @@ class MappingUnsetRequest:
     group: str
     placeholder: str
     variant: str | None = None
+    style: str | None = None
     roots: ResolvedRoots = field(default_factory=ResolvedRoots)
     dry_run: bool = False
     show_diff: bool = False
@@ -208,6 +221,7 @@ class MappingUnsetResult:
     group: str
     placeholder: str
     variant: str | None = None
+    style: str | None = None
     dry_run: bool = False
     diff_text: str = ""
 

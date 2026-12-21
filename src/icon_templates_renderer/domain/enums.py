@@ -22,6 +22,7 @@ class Verbosity(Enum):
 class MappingOrigin(Enum):
     VOCABULARY = "vocabulary"
     GROUP = "group"
+    STYLE = "style"
     VARIANT = "variant"
 
     def __str__(self) -> str:

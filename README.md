@@ -40,15 +40,22 @@ rule before writing. See [`docs/TOKEN-FAMILIES.md`](docs/TOKEN-FAMILIES.md).
 
 ```console
 itr mapping set   ICONS --icon GROUP --placeholder TOKEN --token VALUE \
-                  [--variant VARIANT] [--unsafe] [--dry-run] [--diff]
-itr mapping unset ICONS --icon GROUP --placeholder TOKEN [--variant VARIANT] \
+                  [--variant VARIANT | --style STYLE] [--unsafe] [--dry-run] [--diff]
+itr mapping unset ICONS --icon GROUP --placeholder TOKEN [--variant VARIANT | --style STYLE] \
                   [--dry-run] [--diff]
 ```
 
-- `set` writes the group pin, or a variant override with `--variant`.
-- `unset` removes the pin. Without `--variant` it deletes the group entry; with `--variant` it
-  deletes only that variant's override. A `color_mappings` map emptied by the removal is dropped.
-- Unknown group, variant or placeholder is a named error and writes nothing.
+- `set` writes the group pin, a variant override with `--variant`, or a style rule with
+  `--style` (`style_mappings[STYLE][TOKEN] = VALUE`). `--style` and `--variant` are mutually
+  exclusive; the group must declare `styles` and the style must be one of them.
+- `unset` removes the pin. Without a scope it deletes the group entry; with `--variant` it
+  deletes only that variant's override; with `--style` it deletes only that style's entry. A
+  `color_mappings` or `style_mappings[STYLE]` map emptied by the removal is dropped (and an
+  emptied `style_mappings` map goes too).
+- Resolution merges `defaults.yaml < group color_mappings < style_mappings[variant.style] <
+  variant color_mappings`; `mapping show` reports origin `style` alongside `vocabulary`,
+  `group` and `variant`. `COLOR_FOREGROUND` / `COLOR_JOIN` are never pinnable at style scope.
+- Unknown group, variant, style or placeholder is a named error and writes nothing.
 - `--dry-run` computes the edit without writing; `--diff` prints the unified diff. Both edits are
   comment-preserving Ruamel round-trips, so unrelated lines are untouched.
 
@@ -89,7 +96,7 @@ itr manifest delete-variant ICONS --group NAME --variant NAME
   (not a `colorN` carrier or a producer alias), `OPACITY_*` a numeric literal in `0..1`. Add
   `--vocabulary vocabulary.json` to require COLOR roles to be declared there.
 
-The existing `mapping set` / `unset` / `set-default` / `register` verbs are unchanged.
+The existing `manifest` verbs are unchanged by the mapping `--style` scope.
 
 ## Template authoring
 

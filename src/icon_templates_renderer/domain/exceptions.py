@@ -83,11 +83,18 @@ class MappingEntryNotFoundError(IconRendererError):
         group: str,
         variant: str | None = None,
         yaml_path: Path | None = None,
+        style: str | None = None,
     ) -> None:
         self.name = name
         self.group = group
         self.variant = variant
-        scope = f"group '{group}'" if variant is None else f"variant '{variant}' of group '{group}'"
+        self.style = style
+        if style is not None:
+            scope = f"style '{style}' of group '{group}'"
+        elif variant is None:
+            scope = f"group '{group}'"
+        else:
+            scope = f"variant '{variant}' of group '{group}'"
         location = f": {yaml_path}" if yaml_path is not None else ""
         super().__init__(f"Mapping entry '{name}' not found in {scope}{location}")
 

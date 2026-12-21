@@ -16,12 +16,16 @@ from icon_templates_renderer.domain.tokens import (
 # Evidence: dotfiles-assets/scripts/validate-icons.py (STYLE_NAME, STATE_NAME,
 # OUTPUT_NAME, ROLE_NAME) and icons/schema.json `surface_classes`.
 SURFACE_CLASSES: tuple[str, ...] = ("wallpaper", "dark-glass", "solid")
+RESERVED_INK_TOKENS: frozenset[str] = frozenset({"COLOR_FOREGROUND", "COLOR_JOIN"})
 
 GROUP_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 STYLE_NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 STATE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 ROLE_NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+# CLI schemes may expose hyphenated keys (e.g. `accent-muted`); style token
+# values accept those alongside snake_case roles and colorN scheme keys.
+COLOR_VALUE_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
 _COLOR_CARRIER_RE = re.compile(r"^color\d+$")
 
 # Producer aliases are positional or re-mapped, not semantic roles; the assets
@@ -198,3 +202,64 @@ def _validate_color_role(
             "must be a snake_case role (not a colorN carrier or producer alias)"
             " or a #rrggbb literal",
         )
+
+
+def validate_style_token_map(
+    mappings: Mapping[str, str] | None,
+    *,
+    style: str,
+    scope: str,
+    roles: set[str] | None = None,
+    baseline_keys: set[tuple[str, str, str]] | None = None,
+) -> dict[str, str]:
+    """Validate one ``style_mappings[style]`` token map (schema_major 3).
+
+    Mirrors the assets style-layer rules as this CLI can check them: token
+    names carry the family, OPACITY values are numeric literals in ``[0, 1]``,
+    COLOR values are ``#rrggbb`` or a role/scheme key, and the reserved surface
+    ink tokens are never pinnable. Unknown style keys are checked by the caller.
+    """
+    if mappings is None:
+        return {}
+    validated: dict[str, str] = {}
+    baseline = baseline_keys or set()
+    field_prefix = f"style_mappings[{style!r}]"
+    for name, value in mappings.items():
+        token = str(name)
+        text = str(value)
+        field = f"{field_prefix}.{token}"
+        if token in RESERVED_INK_TOKENS:
+            raise InvalidManifestFieldError(
+                field,
+                text,
+                "is a reserved surface-ink token (COLOR_FOREGROUND/COLOR_JOIN) and is"
+                " never pinnable at style level",
+            )
+        family = token_family(token)
+        if family is TokenFamily.OTHER:
+            raise InvalidManifestFieldError(
+                field,
+                text,
+                "token name must match COLOR_[A-Z0-9_]+ or OPACITY_[A-Z0-9_]+",
+            )
+        if family is TokenFamily.OPACITY:
+            if parse_opacity_literal(text) is None:
+                raise InvalidManifestFieldError(
+                    field, text, "must be a numeric literal in [0, 1]"
+                )
+        elif not is_hex_literal(text):
+            if roles is not None:
+                if text not in roles and (scope, token, text) not in baseline:
+                    raise InvalidManifestFieldError(
+                        field,
+                        text,
+                        "must be a role declared in the vocabulary or a #rrggbb literal",
+                    )
+            elif COLOR_VALUE_RE.match(text) is None:
+                raise InvalidManifestFieldError(
+                    field,
+                    text,
+                    "must be a snake_case role/scheme key or a #rrggbb literal",
+                )
+        validated[token] = text
+    return validated

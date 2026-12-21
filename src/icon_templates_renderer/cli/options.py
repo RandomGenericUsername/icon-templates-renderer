@@ -58,6 +58,12 @@ VARIANT_OPT: str | None = typer.Option(
     help="Limit the edit to a single variant (set creates an override; unset removes it)",
 )
 
+STYLE_OPT: str | None = typer.Option(
+    None,
+    "--style",
+    help="Target the group's style_mappings[STYLE] layer (mutually exclusive with --variant)",
+)
+
 DRY_RUN_OPT: bool = typer.Option(
     False,
     "--dry-run",

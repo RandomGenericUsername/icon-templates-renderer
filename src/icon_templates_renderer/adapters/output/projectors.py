@@ -157,14 +157,20 @@ def project_mapping_show_result(result: MappingShowResult) -> CustomView:
     )
 
 
-def _set_target_label(result: MappingSetResult) -> str:
+def _label_target(result: MappingSetResult | MappingUnsetResult) -> str:
+    if result.style is not None:
+        return f"{result.group}.style_mappings[{result.style}].{result.placeholder}"
     if result.variant is not None:
         return f"{result.group}.variants[{result.variant}].color_mappings.{result.placeholder}"
     return f"{result.group}.color_mappings.{result.placeholder}"
 
 
+def _set_target_label(result: MappingSetResult) -> str:
+    return _label_target(result)
+
+
 def project_mapping_set_result(result: MappingSetResult) -> CustomView:
-    obj = {
+    obj: dict[str, Any] = {
         "group": result.group,
         "variant": result.variant,
         "placeholder": result.placeholder,
@@ -172,6 +178,8 @@ def project_mapping_set_result(result: MappingSetResult) -> CustomView:
         "dry_run": result.dry_run,
         "diff": result.diff_text,
     }
+    if result.style is not None:
+        obj["style"] = result.style
     if result.diff_text:
         plain = result.diff_text.rstrip("\n")
         rich_text = result.diff_text
@@ -191,23 +199,20 @@ def project_mapping_set_result(result: MappingSetResult) -> CustomView:
 
 
 def project_mapping_unset_result(result: MappingUnsetResult) -> CustomView:
-    obj = {
+    obj: dict[str, Any] = {
         "group": result.group,
         "variant": result.variant,
         "placeholder": result.placeholder,
         "dry_run": result.dry_run,
         "diff": result.diff_text,
     }
+    if result.style is not None:
+        obj["style"] = result.style
     if result.diff_text:
         plain = result.diff_text.rstrip("\n")
         rich_text = result.diff_text
     else:
-        target = (
-            f"{result.group}.variants[{result.variant}].color_mappings.{result.placeholder}"
-            if result.variant is not None
-            else f"{result.group}.color_mappings.{result.placeholder}"
-        )
-        confirmation = f"Unset {target}."
+        confirmation = f"Unset {_label_target(result)}."
         if result.dry_run:
             confirmation += " (dry run — no changes written)"
         plain = confirmation

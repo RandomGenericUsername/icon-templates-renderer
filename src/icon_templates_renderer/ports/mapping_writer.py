@@ -13,6 +13,7 @@ class MappingWriterPort(Protocol):
         variant: str | None,
         placeholder: str,
         token: str,
+        style: str | None = None,
     ) -> str: ...
     def unset_mapping(
         self,
@@ -20,6 +21,7 @@ class MappingWriterPort(Protocol):
         group: str,
         variant: str | None,
         placeholder: str,
+        style: str | None = None,
     ) -> str: ...
     def set_default(self, yaml_path: Path, placeholder: str, token: str) -> str: ...
     def diff(self, yaml_path: Path, new_text: str) -> str: ...

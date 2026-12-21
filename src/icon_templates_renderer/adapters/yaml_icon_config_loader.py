@@ -4,12 +4,21 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pydantic import ValidationError
 
 from icon_templates_renderer.adapters.schemas.icons_config_schema import (
     IconGroupSchema,
     VariantSchema,
 )
-from icon_templates_renderer.domain.exceptions import IconNotFoundError, InvalidYamlError
+from icon_templates_renderer.domain.exceptions import (
+    IconNotFoundError,
+    InvalidManifestFieldError,
+    InvalidYamlError,
+)
+from icon_templates_renderer.domain.manifest import (
+    validate_style_name,
+    validate_style_token_map,
+)
 from icon_templates_renderer.domain.models import (
     IconConfig,
     IconGroup,
@@ -73,7 +82,13 @@ class YamlIconConfigLoader:
                         f"A variant in icon '{name}' is missing required field: '{field}'"
                     )
 
-        group_schema = IconGroupSchema(**config)
+        try:
+            group_schema = IconGroupSchema(**config)
+        except ValidationError as exc:
+            raise InvalidYamlError(
+                f"Icon '{name}' violates the icons config schema: {exc}"
+            ) from exc
+        self._validate_style_axis(name, group_schema)
 
         template_dir = self._path_service.resolve(roots.template_root, group_schema.template_dir)
         output_dir = self._path_service.resolve(roots.output_root, group_schema.output_dir)
@@ -88,8 +103,72 @@ class YamlIconConfigLoader:
             output_dir=output_dir,
             unsafe=group_schema.unsafe,
             color_mappings=dict(group_schema.color_mappings),
+            styles=tuple(group_schema.styles or ()),
+            style_mappings={
+                style: dict(tokens) for style, tokens in group_schema.style_mappings.items()
+            },
             variants=variants,
         )
+
+    @staticmethod
+    def _validate_style_axis(group_name: str, schema: IconGroupSchema) -> None:
+        styles = schema.styles
+        if styles is not None:
+            if not styles:
+                raise InvalidManifestFieldError(
+                    "styles",
+                    "[]",
+                    f"group '{group_name}' declares an empty styles axis",
+                )
+            seen: set[str] = set()
+            for style in styles:
+                validate_style_name(style)
+                if style in seen:
+                    raise InvalidManifestFieldError(
+                        "styles",
+                        style,
+                        f"group '{group_name}' declares style {style!r} twice",
+                    )
+                seen.add(style)
+
+        if schema.style_mappings:
+            if styles is None:
+                raise InvalidManifestFieldError(
+                    "style_mappings",
+                    ", ".join(schema.style_mappings),
+                    f"group '{group_name}' declares no `styles` axis; style_mappings"
+                    " requires declared styles",
+                )
+            for style, tokens in schema.style_mappings.items():
+                if style not in styles:
+                    raise InvalidManifestFieldError(
+                        f"style_mappings[{style!r}]",
+                        style,
+                        f"is not declared in group '{group_name}' styles {styles!r}",
+                    )
+                validate_style_token_map(
+                    tokens,
+                    style=style,
+                    scope=f"{group_name}[style:{style}]",
+                )
+
+        for variant in schema.variants:
+            if variant.style is None:
+                continue
+            if styles is None:
+                raise InvalidManifestFieldError(
+                    "style",
+                    variant.style,
+                    f"variant '{variant.name}' declares a style but group '{group_name}'"
+                    " has no `styles` axis",
+                )
+            if variant.style not in styles:
+                raise InvalidManifestFieldError(
+                    "style",
+                    variant.style,
+                    f"variant '{variant.name}' style is not declared in group"
+                    f" '{group_name}' styles {styles!r}",
+                )
 
     def _parse_variant(
         self,
@@ -105,4 +184,5 @@ class YamlIconConfigLoader:
             template=template if template is not None else Path(variant_schema.template),
             output=output if output is not None else Path(variant_schema.output),
             color_mappings=dict(variant_schema.color_mappings),
+            style=variant_schema.style,
         )

@@ -15,6 +15,7 @@ from icon_templates_renderer.cli.options import (
     ICON_OPT,
     ICONS_MANIFEST_OPT,
     PLACEHOLDER_OPT,
+    STYLE_OPT,
     TEMPLATE_DIR_OPT,
     TOKEN_OPT,
     UNSAFE_OPT,
@@ -73,6 +74,7 @@ def set_command(
     placeholder: str = PLACEHOLDER_OPT,
     token: str = TOKEN_OPT,
     variant: str | None = VARIANT_OPT,
+    style: str | None = STYLE_OPT,
     unsafe: bool = UNSAFE_OPT,
     dry_run: bool = DRY_RUN_OPT,
     diff: bool = DIFF_OPT,
@@ -80,11 +82,13 @@ def set_command(
     color_scheme: Path | None = COLOR_SCHEME_OPT,
     config: Path | None = CONFIG_OPT,
 ) -> None:
-    """Set one color mapping entry (group scope, or variant override with --variant)."""
+    """Set one color mapping entry (group scope, variant or style override)."""
     deps: CliDependencies = ctx.obj["deps"]
     try:
         if icon is None:
             raise IconRendererError("--icon is required for mapping set")
+        if variant is not None and style is not None:
+            raise IconRendererError("--style and --variant are mutually exclusive")
         roots: ResolvedRoots = resolve_roots(
             deps,
             config,
@@ -99,6 +103,7 @@ def set_command(
             placeholder=placeholder,
             token=token,
             variant=variant,
+            style=style,
             roots=roots,
             unsafe=unsafe,
             dry_run=dry_run,
@@ -118,17 +123,20 @@ def unset_command(
     icon: str | None = ICON_OPT,
     placeholder: str = PLACEHOLDER_OPT,
     variant: str | None = VARIANT_OPT,
+    style: str | None = STYLE_OPT,
     dry_run: bool = DRY_RUN_OPT,
     diff: bool = DIFF_OPT,
     template_dir: Path | None = TEMPLATE_DIR_OPT,
     color_scheme: Path | None = COLOR_SCHEME_OPT,
     config: Path | None = CONFIG_OPT,
 ) -> None:
-    """Remove one color mapping pin (group scope, or variant override with --variant)."""
+    """Remove one color mapping pin (group, variant or style scope)."""
     deps: CliDependencies = ctx.obj["deps"]
     try:
         if icon is None:
             raise IconRendererError("--icon is required for mapping unset")
+        if variant is not None and style is not None:
+            raise IconRendererError("--style and --variant are mutually exclusive")
         roots: ResolvedRoots = resolve_roots(
             deps,
             config,
@@ -142,6 +150,7 @@ def unset_command(
             group=icon,
             placeholder=placeholder,
             variant=variant,
+            style=style,
             roots=roots,
             dry_run=dry_run,
             show_diff=diff,

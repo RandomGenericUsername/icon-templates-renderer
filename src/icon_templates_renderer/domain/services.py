@@ -66,27 +66,38 @@ class MappingResolutionService:
         vocab_defaults: dict[str, str] | None,
         group_mappings: dict[str, str],
         variant_mappings: dict[str, str],
+        *,
+        style_mappings: dict[str, str] | None = None,
     ) -> dict[str, str]:
         base = vocab_defaults or {}
-        return {**base, **group_mappings, **variant_mappings}
+        style = style_mappings or {}
+        return {**base, **group_mappings, **style, **variant_mappings}
 
     def merge_with_origin(
         self,
         vocab_defaults: dict[str, str] | None,
         group_mappings: dict[str, str],
         variant_mappings: dict[str, str],
+        *,
+        style_mappings: dict[str, str] | None = None,
     ) -> tuple[MappingEntry, ...]:
         """Merge like :meth:`merge` but attribute each entry to its source layer.
 
-        Priority (highest to lowest): variant > group > vocabulary. Entries are
-        returned sorted by placeholder for stable output.
+        Priority (highest to lowest): variant > style > group > vocabulary.
+        Entries are returned sorted by placeholder for stable output.
         """
         vocab = vocab_defaults or {}
+        style = style_mappings or {}
         entries = []
-        for placeholder in vocab.keys() | group_mappings.keys() | variant_mappings.keys():
+        placeholders = vocab.keys() | group_mappings.keys() | style.keys() | variant_mappings.keys()
+        for placeholder in placeholders:
             if placeholder in variant_mappings:
                 entries.append(
                     MappingEntry(placeholder, variant_mappings[placeholder], MappingOrigin.VARIANT)
+                )
+            elif placeholder in style:
+                entries.append(
+                    MappingEntry(placeholder, style[placeholder], MappingOrigin.STYLE)
                 )
             elif placeholder in group_mappings:
                 entries.append(
